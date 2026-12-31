@@ -108,6 +108,7 @@
     .projeto .nome { display: flex; align-items: center; gap: 10px; font-weight: bold; min-width: 0; overflow-wrap: anywhere; }
     .icone { flex: none; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 20px; }
     .sequencia { display: block; font-size: 13px; font-weight: normal; color: var(--apagado); }
+    .ate-quando { display: block; font-size: 14px; font-weight: bold; color: var(--feito); }
 
     details { border-top: 1px solid var(--linha); }
     summary { padding: 12px 0; min-height: 44px; cursor: pointer; }
@@ -185,6 +186,10 @@
     details .acoes { margin: 6px 0 12px; }
 
     .anotacao { white-space: pre-wrap; overflow-wrap: anywhere; } /* respeita as quebras de linha que você digitou */
+
+    .projeto-dentro { width: 100%; background: none; text-align: left; padding: 8px 0; border-top: 1px solid var(--linha); border-radius: 0; }
+    details .projeto-dentro { margin-left: 16px; width: calc(100% - 16px); }
+    #metasDoMes .projeto-dentro:first-child { border-top: none; }
 
     .item { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--linha); padding: 6px 0; }
     .item:first-child { border-top: none; }
@@ -400,6 +405,8 @@
         <h2 id="tituloFormProjeto"></h2>
         <label class="campo">Nome <input name="nome" required maxlength="40" autofocus></label>
         <label class="campo"><span id="rotuloPrazo"></span> <input name="fim" type="date" required min="2027-01-01" max="2027-12-31"></label>
+        <label class="campo" id="campoDentroDe">Faz parte de uma meta a longo prazo? <select name="dentroDe"></select></label>
+        <div class="campo" id="campoDentro">Projetos de 2027 que fazem parte deste <div id="opcoesDentro" class="opcoes"></div></div>
         <div class="campo">Ícone <div id="opcoesIcone" class="opcoes"></div></div>
         <div class="campo">Cor <div id="opcoesCor" class="opcoes"></div></div>
         <div class="botoes">
@@ -564,7 +571,7 @@
 
     const NOMES_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-    const ICONES = ["📚", "🛒", "💪", "💻", "🥗", "💰", "✈️", "🎯", "🏠", "❤️"];
+    const ICONES = ["📚", "🛒", "💪", "💻", "🥗", "💰", "✈️", "🎯", "🏠", "❤️", "🌍"];
     const CORES = ["#5aa9ff", "#ff9f5a", "#ff7eb6", "#ffd95a", "#4fd1c5", "#ff7b7b"];
 
     // ===== 2. MEMÓRIA =====
@@ -595,6 +602,7 @@
         for (const projeto of d.projetos) {
             projeto.descricao = projeto.descricao || "";
             projeto.longo = Boolean(projeto.longo); // true nos projetos de longo prazo
+            projeto.dentroDe = projeto.dentroDe || ""; // o id do projeto de longo prazo de que este faz parte
             for (const lista of ["pausas", "diasRuins", "atalhos", "obstaculos", "diario"]) projeto[lista] = projeto[lista] || [];
             projeto.recompensas = projeto.recompensas || {};
             projeto.pausas.forEach((pausa, numero) => { pausa.id = pausa.id || pausa.inicio + "-" + numero; });
@@ -649,6 +657,9 @@
     function projetosAtivos() { return dados.projetos.filter(p => !p.apagado); }
     function projetosDoAno() { return projetosAtivos().filter(p => !p.longo); }
     function projetosLongos() { return projetosAtivos().filter(p => p.longo); }
+    // Um projeto do ano pode fazer parte de um de longo prazo, tipo o Inglês dentro do Poliglota.
+    function projetosDentroDe(longo) { return projetosDoAno().filter(p => p.dentroDe === longo.id); }
+    function longoDo(projeto) { return projetosLongos().find(p => p.id === projeto.dentroDe) || null; }
     function tarefasDe(projeto) { return dados.tarefas.filter(t => !t.apagado && t.projeto === projeto.id); }
     function tarefasAtivas() { return dados.tarefas.filter(t => !t.apagado); }
     function projetoDa(tarefa) { return dados.projetos.find(p => p.id === tarefa.projeto); } // serve para meta também
@@ -819,6 +830,8 @@
         const referencia = diaDeReferencia(projeto);
         let previstos = 0, feitos = 0, passados = 0;
         const metas = metasDe(projeto).map(meta => progressoDaMeta(meta, etapa));
+        // No de longo prazo, cada projeto do ano que faz parte dele vale como uma meta do semestre.
+        if (projeto.longo) metas.push(...projetosDentroDe(projeto).map(dentro => progressoNoSemestre(dentro, etapa)));
         for (const tarefa of tarefasDe(projeto)) {
             if (repete(tarefa)) {
                 for (const dia of datasNaEtapa(tarefa, etapa)) {
@@ -850,10 +863,21 @@
         return { real: real / lista.length, deveria: deveria / lista.length };
     }
 
-    function progressoDoProjeto(projeto) {
-        if (tarefasDe(projeto).length === 0 && metasDe(projeto).length === 0) return null;
+    function estaVazio(projeto) {
+        return tarefasDe(projeto).length === 0 && metasDe(projeto).length === 0 && (!projeto.longo || projetosDentroDe(projeto).every(estaVazio));
+    }
+
+    function progressoDoProjeto(projeto) { return progressoNasEtapas(projeto, etapasDo(projeto)); }
+
+    // Quanto de um projeto do ano está feito nos 6 meses de um semestre.
+    function progressoNoSemestre(projeto, semestre) {
+        return progressoNasEtapas(projeto, etapasDo(projeto).filter(mes => etapaDa({ longo: true }, inicioDaEtapa(mes)) === semestre));
+    }
+
+    function progressoNasEtapas(projeto, etapas) {
+        if (estaVazio(projeto)) return null;
         const partes = [];
-        for (const etapa of etapasDo(projeto)) {
+        for (const etapa of etapas) {
             const parte = progressoDaEtapa(projeto, etapa);
             // Etapa vazia que já passou sai da conta. Etapa vazia que ainda vem conta como 0%.
             if (parte) partes.push(parte);
@@ -1148,6 +1172,9 @@
             if (seguidos !== null) {
                 textos.append(criar("span", "sequencia", textoSequencia(seguidos)));
             }
+            if (projeto.longo) textos.append(criar("span", "ate-quando", "Até " + dataCompleta(projeto.fim)));
+            const longo = longoDo(projeto);
+            if (longo) textos.append(criar("span", "sequencia", "Parte de " + longo.icone + " " + longo.nome));
             const daEtapa = progressoAtual(projeto);
             if (daEtapa) {
                 textos.append(criar("span", "sequencia", nomeDaEtapa(etapaAtual(projeto)) + ": " + porcento(daEtapa.real)));
@@ -1156,10 +1183,13 @@
 
             const meio = criar("div", "progresso");
             const progresso = progressoDoProjeto(projeto);
-            if (progresso) desenharBarra(meio, progresso);
+            if (progresso || projeto.longo) desenharBarra(meio, progresso); // no de longo prazo a barra aparece mesmo vazia
             else meio.append(criar("span", "apagado", "Sem tarefas ainda. Toque para adicionar."));
 
-            const atrasadas = tarefasDe(projeto).filter(t => diasAtrasados(t).length > 0).length + metasAtrasadas(projeto).length;
+            let atrasadas = 0;
+            for (const p of [projeto].concat(projetosDentroDe(projeto))) {
+                atrasadas = atrasadas + tarefasDe(p).filter(t => diasAtrasados(t).length > 0).length + metasAtrasadas(p).length;
+            }
             const alerta = criar("span", atrasadas ? "atrasada" : "apagado");
             if (pausaDe(projeto)) alerta.textContent = "⏸ Pausado";
             else if (atrasadas) alerta.textContent = "⚠ " + atrasadas + (atrasadas === 1 ? " atrasada" : " atrasadas");
@@ -1314,6 +1344,20 @@
         return bloco;
     }
 
+    // A linha de um projeto do ano dentro do de longo prazo. Clicar abre a página dele.
+    function linhaDoProjetoDentro(projeto, semestre) {
+        const linha = criar("button", "com-barra projeto-dentro");
+        linha.append(criar("span", "rotulo", projeto.icone + " " + projeto.nome + " ▶"));
+        const progresso = progressoNoSemestre(projeto, semestre);
+        linha.append(...(progresso ? miniBarra(progresso) : [criar("span", "apagado", "sem tarefas ainda")]));
+        linha.addEventListener("click", () => irParaPagina(projeto));
+        return linha;
+    }
+    // Os projetos do ano que têm algum mês neste semestre.
+    function projetosNoSemestre(longo, semestre) {
+        return projetosDentroDe(longo).filter(p => etapasDo(p).some(mes => etapaDa(longo, inicioDaEtapa(mes)) === semestre));
+    }
+
     // Os meses (ou semestres) com as metas dentro. Dá para marcar coisas de qualquer um, até dos que ainda vêm.
     function listarEtapas(projeto, lugar) {
         const metas = metasDe(projeto).slice().sort((a, b) => a.alvo < b.alvo ? -1 : 1);
@@ -1325,6 +1369,7 @@
             const daEtapa = progressoDaEtapa(projeto, etapa);
             const nome = criar("strong", "rotulo", nomeDaEtapa(etapa) + (etapa.startsWith("2027") || projeto.longo ? "" : " de " + etapa.slice(0, 4)));
             const bloco = blocoQueAbre(etapa, [nome, ...(noPrazo && daEtapa ? miniBarra(daEtapa) : [criar("span", "apagado", noPrazo ? "vazio" : "fora da barra")])]);
+            if (projeto.longo) bloco.append(...projetosNoSemestre(projeto, etapa).map(p => linhaDoProjetoDentro(p, etapa)));
             for (const meta of metas.filter(m => metaNaEtapa(m, etapa))) {
                 const dentro = blocoQueAbre(etapa + meta.id, [rotuloDaMeta(meta), ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 })]);
                 dentro.append(...conteudoDaMeta(meta));
@@ -1363,7 +1408,9 @@
         pegar("iconePagina").textContent = projeto.icone;
         pegar("iconePagina").style.background = projeto.cor;
         pegar("nomePagina").textContent = projeto.nome;
-        pegar("numerosPagina").textContent = prazoDo(projeto) + (seguidos === null ? "" : " · " + textoSequencia(seguidos));
+        const longo = longoDo(projeto);
+        pegar("numerosPagina").textContent = prazoDo(projeto) + (seguidos === null ? "" : " · " + textoSequencia(seguidos))
+            + (longo ? " · Parte de " + longo.icone + " " + longo.nome : "");
         desenharDuasBarras(pegar("barraPagina"), projeto.longo ? "Até " + projeto.fim.slice(0, 4) : "2027 inteiro",
             progressoDoProjeto(projeto), etapaAtual(projeto), progressoAtual(projeto));
 
@@ -1415,7 +1462,7 @@
     function mostrarMetasDoMes(projeto) {
         const etapa = etapaAtual(projeto);
         pegar("tituloMetasDoMes").textContent = "Metas " + (projeto.longo ? "do " : "de ") + nomeDaEtapa(etapa).toLowerCase();
-        const cartoes = [];
+        const cartoes = projeto.longo ? projetosNoSemestre(projeto, etapa).map(p => linhaDoProjetoDentro(p, etapa)) : [];
         for (const meta of metasDe(projeto).filter(m => metaNaEtapa(m, etapa)).sort((a, b) => a.alvo < b.alvo ? -1 : 1)) {
             const cartao = criar("div", "meta");
             const titulo = criar("div", "com-barra");
@@ -1741,6 +1788,23 @@
         pegar("apagarProjeto").hidden = !projeto;
         formProjeto.elements.nome.value = base.nome;
         formProjeto.elements.fim.value = base.fim;
+        // No projeto do ano, escolhe de qual de longo prazo ele faz parte. No de longo prazo, marca os do ano que entram nele.
+        const lista = formProjeto.elements.dentroDe;
+        lista.innerHTML = "";
+        for (const longo of [{ id: "", icone: "", nome: "Não" }].concat(projetosLongos())) {
+            const opcao = criar("option", "", (longo.icone + " " + longo.nome).trim());
+            opcao.value = longo.id;
+            lista.append(opcao);
+        }
+        lista.value = projeto && longoDo(projeto) ? projeto.dentroDe : "";
+        pegar("campoDentroDe").hidden = projetoLongo || projetosLongos().length === 0;
+        pegar("campoDentro").hidden = !projetoLongo || projetosDoAno().length === 0;
+        const dentro = projeto && projetoLongo ? projetosDentroDe(projeto).map(p => p.id) : [];
+        montarOpcoes(pegar("opcoesDentro"), projetosDoAno().map(p => p.id), dentro, function(botao, id) {
+            const p = projetosDoAno().find(p => p.id === id);
+            const outro = longoDo(p) && longoDo(p) !== projeto ? " (hoje em " + longoDo(p).nome + ")" : "";
+            botao.textContent = p.icone + " " + p.nome + outro;
+        }, true);
         montarOpcoes(pegar("opcoesIcone"), ICONES, [base.icone], (b, v) => { b.textContent = v; });
         montarOpcoes(pegar("opcoesCor"), CORES, [base.cor], (b, v) => {
             b.style.background = v;
@@ -1754,19 +1818,27 @@
         const nome = formProjeto.elements.nome.value.trim();
         if (!nome) return;
         const projeto = projetoEditado || {
-            id: novoId(), longo: projetoLongo, descricao: "", pausas: [], diasRuins: [], atalhos: [], obstaculos: [], diario: [], recompensas: {}
+            id: novoId(), longo: projetoLongo, dentroDe: "", descricao: "", pausas: [], diasRuins: [], atalhos: [], obstaculos: [], diario: [], recompensas: {}
         };
         projeto.nome = nome;
         projeto.fim = formProjeto.elements.fim.value;
         projeto.icone = escolhidos(pegar("opcoesIcone"))[0];
         projeto.cor = escolhidos(pegar("opcoesCor"))[0];
+        if (projetoLongo) {
+            const marcados = escolhidos(pegar("opcoesDentro"));
+            for (const p of projetosDoAno()) {
+                if (marcados.includes(p.id)) p.dentroDe = projeto.id;
+                else if (p.dentroDe === projeto.id) p.dentroDe = "";
+            }
+        } else projeto.dentroDe = formProjeto.elements.dentroDe.value;
         if (!projetoEditado) dados.projetos.push(projeto);
         pegar("janelaFormProjeto").close();
         salvar();
     });
 
     pegar("apagarProjeto").addEventListener("click", function() {
-        if (!confirm("Apagar o projeto \"" + projetoEditado.nome + "\" com as metas e as tarefas dele?")) return;
+        if (!confirm("Apagar o projeto \"" + projetoEditado.nome + "\" com as metas e as tarefas dele?"
+            + (projetosDentroDe(projetoEditado).length ? " Os projetos de 2027 que fazem parte dele continuam." : ""))) return;
         for (const tarefa of tarefasDe(projetoEditado)) tarefa.apagado = true;
         for (const meta of metasDe(projetoEditado)) meta.apagado = true;
         projetoEditado.apagado = true;
