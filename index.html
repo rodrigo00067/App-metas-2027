@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minhas metas de 2027</title>
+<meta name="theme-color" content="#1e1e2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<style>
+    :root {
+        --fundo: #1e1e2e;
+        --cartao: #2a2a3d;
+        --linha: #44445c;
+        --apagado: #b4b4c8;
+        /* As cores das barras. Para mudar, troque só aqui: a legenda e os botões acompanham. */
+        --feito: #5eead4;     /* onde eu estou (turquesa) */
+        --esperado: #5b6b8c;  /* onde eu deveria estar hoje (azul acinzentado) */
+        --alerta: #ffb454;
+    }
+    * { box-sizing: border-box; }
+    body {
+        background: var(--fundo);
+        color: white;
+        font-family: Arial, sans-serif;
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+        line-height: 1.4;
+    }
+    h1 { font-size: 40px; margin: 0; }
+    h2 { font-size: 20px; margin: 0; }
+    p { margin: 0; }
+    section { margin-top: 32px; }
+    .cabecalho { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .cartao { background: var(--cartao); border-radius: 12px; padding: 16px; }
+    .apagado { color: var(--apagado); font-size: 14px; }
+
+    button, input, select, textarea { font: inherit; }
+    button {
+        min-height: 44px;
+        padding: 8px 16px;
+        color: white;
+        background: var(--linha);
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+    button.principal { background: var(--feito); color: #10101a; font-weight: bold; }
+    button.perigo { background: none; color: #ff9b9b; }
+    :focus-visible { outline: 3px solid white; outline-offset: 2px; }
+
+    /* Barra dupla: a do esperado é larga e fica atrás, a do feito é fina e fica na frente */
+    .barra { position: relative; height: 18px; border-radius: 6px; background: #14141f; overflow: hidden; }
+    .barra .esperado, .barra .feito { position: absolute; left: 0; }
+    .barra .esperado { top: 0; height: 18px; background: var(--esperado); }
+    .barra .feito { top: 5px; height: 8px; background: var(--feito); }
+    .barra .risco { position: absolute; top: 0; width: 1px; height: 18px; background: rgba(255, 255, 255, 0.35); }
+    .marcadores { position: relative; height: 20px; margin-top: 2px; font-size: 12px; color: var(--apagado); }
+    .marcadores span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
+    .marcadores span:first-child { transform: none; }
+    .marcadores span:last-child { transform: translateX(-100%); }
+    .marcadores .alcancado { color: var(--feito); font-weight: bold; }
+    .titulo-barra { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; margin-bottom: 6px; font-size: 14px; }
+    .marcadores + .titulo-barra { margin-top: 12px; }
+    .bolinha { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 12px; }
+    .bolinha:first-child { margin-left: 0; }
+
+    .tarefa { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-top: 1px solid var(--linha); font-size: 15px; line-height: 1.3; }
+    .tarefa .apagado, .tarefa .atrasada { font-size: 12px; }
+    .tarefa:first-child { border-top: none; }
+    .tarefa label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 28px; cursor: pointer; }
+    .tarefa .texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .tarefa input { width: 13px; height: 15px; margin: 0; flex: none; /* tamanho do quadradinho de marcar */ accent-color: var(--feito); }
+    .tarefa.feita .nome { text-decoration: line-through; color: var(--apagado); }
+    .tarefa .editar { flex: none; background: none; color: var(--apagado); padding: 4px 8px; min-height: 28px; font-size: 13px; }
+    .tarefa .dias button { min-height: 28px; padding: 2px 10px; font-size: 13px; }
+    /* Lista compacta: o nome, o projeto e o aviso ficam na mesma linha quando cabem */
+    .compacta { padding: 8px 16px; }
+    .compacta .tarefa label > .texto,
+    .compacta .tarefa div.texto > .texto { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+    .compacta .dias { margin-top: 0; padding: 2px 0; }
+    .compacta .dias button { min-height: 22px; padding: 0 8px; font-size: 12px; }
+    /* Na tela de toque a linha é um pouco mais alta, para o dedo acertar */
+    @media (pointer: coarse) {
+        .tarefa label, .tarefa .editar, .tarefa .dias button { min-height: 38px; }
+        .compacta .dias button { min-width: 48px; }
+        .compacta .acoes button { min-height: 38px; }
+    }
+    .atrasada { color: var(--alerta); font-weight: bold; }
+    .dias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+    /* Cada projeto tem dois cliques: a parte grande abre o resumo, "Abrir" vai para a página dele */
+    .linha-projeto { display: flex; align-items: center; background: var(--cartao); border-radius: 12px; margin-bottom: 8px; padding-right: 16px; }
+    .projeto {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+        grid-template-columns: 180px 1fr 100px;
+        align-items: center;
+        gap: 16px;
+        text-align: left;
+        background: none;
+        border-radius: 12px;
+        padding: 14px 16px;
+    }
+    .linha-projeto .abrir { flex: none; padding: 8px 12px; font-size: 14px; }
+    .projeto .nome { display: flex; align-items: center; gap: 10px; font-weight: bold; min-width: 0; overflow-wrap: anywhere; }
+    .icone { flex: none; width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 20px; }
+    .sequencia { display: block; font-size: 13px; font-weight: normal; color: var(--apagado); }
+
+    details { border-top: 1px solid var(--linha); }
+    summary { padding: 12px 0; min-height: 44px; cursor: pointer; }
+    summary .apagado { float: right; }
+    details button.adicionar { width: 100%; margin-bottom: 12px; }
+
+    .semana { display: block; width: 100%; text-align: left; background: none; border-top: 1px solid var(--linha); border-radius: 0; padding: 12px 0; }
+    .semana:first-child { border-top: none; }
+
+    /* Janelinhas (pop-ups) */
+    dialog {
+        width: min(520px, calc(100vw - 24px));
+        max-height: calc(100dvh - 24px);
+        overflow: auto;
+        color: white;
+        background: var(--cartao);
+        border: 1px solid var(--linha);
+        border-radius: 12px;
+        padding: 20px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+    .topo-x { position: sticky; top: 0; height: 0; text-align: right; z-index: 1; } /* fica no topo mesmo ao rolar */
+    .topo-x button { width: 40px; min-height: 40px; padding: 0; margin: -8px -8px 0 0; font-size: 18px; border: 1px solid var(--cartao); }
+    dialog h2 { padding-right: 44px; }
+    #janelaResumo .cabecalho { padding-right: 44px; }
+    #janelaResumo h2 { padding-right: 0; }
+    dialog h3 { font-size: 16px; margin: 20px 0 4px; }
+    .campo { display: block; margin-top: 16px; }
+    .campo input, .campo select, .campo textarea {
+        display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 10px;
+        color: white; background: var(--fundo); border: 1px solid var(--linha); border-radius: 8px;
+        color-scheme: dark;
+    }
+    .opcoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .opcoes button { min-width: 44px; padding: 4px; border: 3px solid transparent; }
+    .opcoes button[aria-pressed="true"] { border-color: white; }
+    .botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+    .botoes .perigo { margin-right: auto; }
+    [hidden] { display: none !important; }
+
+    /* Modo foco: esconde tudo que não é "Hoje" */
+    body.foco .some-no-foco { display: none; }
+
+    /* Página de um projeto */
+    #paginaInicial { max-width: 728px; margin: 0 auto; }
+    .topo-projeto { display: grid; grid-template-columns: 1fr 300px; gap: 16px; margin-top: 16px; }
+    .duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+    .descricao { font-size: 18px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .acoes button[aria-pressed="true"] { background: var(--alerta); color: #10101a; font-weight: bold; }
+    .aviso-pausa { background: var(--cartao); border: 2px solid var(--alerta); border-radius: 12px; padding: 12px 16px; margin-top: 16px; }
+    .pequeno { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+    .etiqueta { display: inline-block; margin-left: 8px; padding: 0 6px; font-size: 11px; line-height: 16px; border: 1px solid currentColor; border-radius: 4px; vertical-align: middle; text-decoration: none; }
+    .titulo-dia { font-size: 13px; font-weight: bold; color: var(--apagado); margin: 10px 0 2px; }
+    .titulo-dia:first-child { margin-top: 0; }
+    a { color: #8fc7ff; }
+
+    .com-barra { display: flex; align-items: center; gap: 12px; }
+    .com-barra .rotulo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .com-barra .barra { flex: none; width: 34%; height: 12px; }
+    .com-barra .barra .esperado { height: 12px; }
+    .com-barra .barra .feito { top: 3px; height: 6px; }
+    .com-barra .valor { flex: none; width: 48px; text-align: right; font-size: 13px; color: var(--apagado); }
+    .meta { border-top: 1px solid var(--linha); padding: 10px 0; }
+    .meta:first-child { border-top: none; padding-top: 0; }
+    .meta .tarefa { border-top: none; padding-left: 12px; }
+    .meta .nome-da-meta, details details .nome-da-meta, #tarefasDaMeta .nome-da-meta { display: none; } /* dentro da meta não precisa repetir o nome */
+    .meta .acoes { margin: 6px 0 0 12px; }
+    details details { margin-left: 16px; }
+    details details .tarefa, details details .acoes { margin-left: 16px; }
+    summary.com-barra::before { content: "▶"; font-size: 11px; width: 10px; }
+    details[open] > summary.com-barra::before { content: "▼"; }
+    summary.com-barra { list-style: none; padding: 8px 0; }
+    summary.com-barra::-webkit-details-marker { display: none; }
+    details .acoes { margin: 6px 0 12px; }
+
+    .anotacao { white-space: pre-wrap; overflow-wrap: anywhere; } /* respeita as quebras de linha que você digitou */
+
+    .item { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--linha); padding: 6px 0; }
+    .item:first-child { border-top: none; }
+    .item .rotulo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .item button.rotulo { background: none; text-align: left; padding: 4px 0; }
+    .item .acoes, .tarefa .acoes { margin: 2px 0; gap: 6px; }
+    .deu-certo { background: var(--feito); color: #10101a; font-weight: bold; }
+    .compacta .acoes button { min-height: 28px; padding: 2px 10px; }
+    .item .marco { flex: none; width: 48px; font-weight: bold; }
+    .item .alcancado { color: var(--feito); }
+    #paginaProjeto h1 { font-size: 28px; display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+    .voltar { background: none; color: var(--apagado); padding: 8px 0; margin-bottom: 8px; }
+
+    /* Entrada (login) */
+    #paginaEntrada { display: none; max-width: 420px; margin: 12vh auto 0; text-align: center; }
+    #paginaEntrada p { margin: 12px 0; }
+    #paginaEntrada button { width: 100%; margin-top: 12px; }
+    .na-entrada #paginaEntrada { display: block; }
+    .na-entrada #paginaInicial, .na-entrada #paginaProjeto { display: none; }
+    .estado { margin: -4px 0 12px; font-size: 13px; }
+
+    /* Celular */
+    @media (max-width: 600px) {
+        .projeto { grid-template-columns: 1fr auto; gap: 12px; }
+        .projeto .progresso { grid-column: 1 / -1; grid-row: 2; }
+        .linha-projeto { flex-wrap: wrap; padding: 0 0 12px; }
+        .projeto { flex-basis: 100%; padding-bottom: 4px; }
+        .linha-projeto .abrir { margin: 0 16px 0 auto; }
+    }
+    @media (max-width: 760px) {
+        .topo-projeto, .duas-colunas { grid-template-columns: 1fr; }
+    }
+</style>
+</head>
+<body>
+
+<!-- ===== ENTRADA (LOGIN) ===== -->
+<main id="paginaEntrada">
+    <h1>2027</h1>
+    <p>Entre para ver as suas metas em qualquer aparelho.</p>
+    <button id="entrarGoogle" class="principal">Entrar com Google</button>
+    <button id="semConta">Usar sem conta, só neste aparelho</button>
+    <p id="avisoEntrada" class="apagado" role="status"></p>
+</main>
+
+<!-- ===== PÁGINA INICIAL ===== -->
+<main id="paginaInicial">
+<header>
+    <div class="cabecalho">
+        <h1>2027</h1>
+        <div class="acoes" style="margin-top: 0">
+            <button id="diaRuimGeral" aria-pressed="false">Dia ruim</button>
+            <button id="botaoFoco" aria-pressed="false">Foco</button>
+        </div>
+    </div>
+    <p id="estadoNuvem" class="apagado estado" role="status" hidden></p>
+    <div class="cartao some-no-foco">
+        <div class="cabecalho">
+            <h2>Progresso geral</h2>
+        </div>
+        <div id="barraGeral"></div>
+        <p class="apagado">
+            <span class="bolinha" style="background: var(--feito)"></span>onde estou
+            <span class="bolinha" style="background: var(--esperado)"></span>esperado até hoje
+        </p>
+    </div>
+</header>
+
+<section>
+    <div class="cabecalho">
+        <h2>Hoje <span id="contagemHoje" class="apagado"></span></h2>
+        <button id="botaoTarefa" class="principal">Adicionar tarefa</button>
+    </div>
+    <div id="listaHoje" class="cartao compacta"></div>
+</section>
+
+<section class="some-no-foco">
+    <div class="cabecalho">
+        <h2>Projetos</h2>
+        <button id="botaoProjeto">Novo projeto</button>
+    </div>
+    <div id="listaProjetos"></div>
+</section>
+
+<section class="some-no-foco">
+    <div class="cabecalho"><h2>Próximos 7 dias</h2></div>
+    <div id="listaAcompanhamento" class="cartao compacta"></div>
+</section>
+
+<section class="some-no-foco">
+    <div class="cabecalho">
+        <h2>Resumos das semanas</h2>
+        <button id="botaoResumo">Resumo da semana</button>
+    </div>
+    <div id="listaResumos" class="cartao"></div>
+</section>
+
+<section class="some-no-foco">
+    <p id="textoConta" class="apagado"></p>
+    <div class="opcoes" style="margin-top: 8px">
+        <button id="entrarDepois" style="padding: 4px 16px" hidden>Entrar com Google</button>
+        <button id="instalar" style="padding: 4px 16px" hidden>Instalar o app</button>
+        <button id="botaoCopia" style="padding: 4px 16px">Salvar cópia</button>
+        <button id="botaoRestaurar" style="padding: 4px 16px">Restaurar cópia</button>
+        <input id="arquivoCopia" type="file" accept=".json,application/json" hidden>
+        <button id="sair" style="padding: 4px 16px" hidden>Sair da conta</button>
+    </div>
+</section>
+
+</main>
+
+<!-- ===== PÁGINA DE UM PROJETO ===== -->
+<main id="paginaProjeto" hidden>
+    <button id="voltar" class="voltar">◀ Voltar</button>
+    <div class="cabecalho">
+        <h1><span id="iconePagina" class="icone"></span><span id="nomePagina"></span></h1>
+        <button id="editarPagina" class="pequeno">Editar projeto</button>
+    </div>
+    <div class="cabecalho">
+        <p id="descricaoPagina" class="descricao"></p>
+        <button id="editarDescricao" class="pequeno">Editar descrição</button>
+    </div>
+    <div id="avisoPausa" class="aviso-pausa" hidden></div>
+    <div class="topo-projeto">
+        <div>
+            <div class="cartao">
+                <p id="numerosPagina" class="apagado" style="margin-bottom: 12px"></p>
+                <div id="barraPagina"></div>
+            </div>
+            <div class="acoes">
+                <button id="botaoPausar">Pausar projeto</button>
+                <button id="botaoDiaRuim">Dia ruim</button>
+                <button id="botaoObstaculo">Obstáculo</button>
+            </div>
+        </div>
+        <div class="cartao">
+            <div class="cabecalho">
+                <h2>Atalhos úteis</h2>
+                <button id="novoAtalho" class="pequeno">Adicionar</button>
+            </div>
+            <div id="listaAtalhos"></div>
+        </div>
+    </div>
+    <div class="duas-colunas">
+        <section>
+            <div class="cabecalho">
+                <h2>Hoje</h2>
+                <button id="tarefaNaPagina" class="principal">Nova tarefa</button>
+            </div>
+            <div id="hojePagina" class="cartao compacta"></div>
+        </section>
+        <section>
+            <div class="cabecalho">
+                <h2 id="tituloMetasDoMes"></h2>
+                <button id="metaNaPagina" class="principal">Nova meta</button>
+            </div>
+            <div id="metasDoMes" class="cartao"></div>
+        </section>
+    </div>
+    <section>
+        <div class="cabecalho"><h2>Todas as tarefas da semana</h2></div>
+        <div id="semanaPagina" class="cartao compacta"></div>
+    </section>
+    <section>
+        <div class="cabecalho"><h2>Metas mensais</h2></div>
+        <div id="mesesPagina" class="cartao"></div>
+    </section>
+    <section>
+        <div class="cabecalho"><h2>Obstáculos</h2></div>
+        <div id="listaObstaculos" class="cartao"></div>
+    </section>
+    <section>
+        <div class="cabecalho">
+            <h2>Diário do projeto</h2>
+            <button id="novaAnotacao">Nova anotação</button>
+        </div>
+        <div id="listaDiario" class="cartao"></div>
+    </section>
+    <section>
+        <div class="cabecalho"><h2>Recompensas</h2></div>
+        <div id="listaRecompensas" class="cartao"></div>
+    </section>
+</main>
+
+<!-- Pop-up com o resumo de um projeto -->
+<dialog id="janelaProjeto" aria-labelledby="tituloProjeto">
+    <h2 id="tituloProjeto"></h2>
+    <p id="prazoProjeto" class="apagado" style="margin-bottom: 16px"></p>
+    <div id="barraProjeto"></div>
+    <h3>Diárias e dias fixos</h3>
+    <div id="diariasProjeto"></div>
+    <h3>Metas de cada mês</h3>
+    <div id="mesesProjeto"></div>
+    <div class="botoes">
+        <button id="abrirPagina">Abrir página</button>
+        <button id="editarProjeto">Editar projeto</button>
+        <button id="tarefaNoProjeto" class="principal">Adicionar tarefa</button>
+        <button data-fechar>Fechar</button>
+    </div>
+</dialog>
+
+<!-- Formulário de projeto -->
+<dialog id="janelaFormProjeto" aria-labelledby="tituloFormProjeto">
+    <form id="formProjeto">
+        <h2 id="tituloFormProjeto"></h2>
+        <label class="campo">Nome <input name="nome" required maxlength="40" autofocus></label>
+        <label class="campo">Prazo final <input name="fim" type="date" required min="2027-01-01" max="2027-12-31"></label>
+        <div class="campo">Ícone <div id="opcoesIcone" class="opcoes"></div></div>
+        <div class="campo">Cor <div id="opcoesCor" class="opcoes"></div></div>
+        <div class="botoes">
+            <button type="button" id="apagarProjeto" class="perigo">Apagar</button>
+            <button type="button" data-fechar>Cancelar</button>
+            <button class="principal">Salvar</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Formulário de meta -->
+<dialog id="janelaFormMeta" aria-labelledby="tituloFormMeta">
+    <form id="formMeta">
+        <h2 id="tituloFormMeta"></h2>
+        <label class="campo">Meta <input name="nome" required maxlength="80" autofocus></label>
+        <label class="campo">Objetivo (opcional) <textarea name="objetivo" rows="2" maxlength="300"></textarea></label>
+        <label class="campo">Prioridade
+            <select name="prioridade"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
+        </label>
+        <label class="campo">Data alvo de conclusão <input name="alvo" type="date" required></label>
+        <label class="campo">Data inicial <input name="inicio" type="date" required></label>
+        <label id="campoTodosMeses" style="display: flex; align-items: center; gap: 10px; min-height: 44px">
+            <input name="todosMeses" type="checkbox" style="width: 18px; height: 18px; accent-color: var(--feito)">
+            Repetir a meta nos meses seguintes até o prazo
+        </label>
+        <div class="cabecalho" style="margin: 20px 0 4px">
+            <strong>Tarefas</strong>
+            <button type="button" id="tarefaNaMeta" class="pequeno">Nova tarefa</button>
+        </div>
+        <div id="tarefasDaMeta"></div>
+        <p id="erroMeta" class="atrasada" role="alert"></p>
+        <div class="botoes">
+            <button type="button" id="apagarMeta" class="perigo">Apagar</button>
+            <button type="button" data-fechar>Fechar</button>
+            <button class="principal">Salvar</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Formulário de tarefa -->
+<dialog id="janelaFormTarefa" aria-labelledby="tituloFormTarefa">
+    <form id="formTarefa">
+        <h2 id="tituloFormTarefa"></h2>
+        <label class="campo">Tarefa <input name="nome" required maxlength="80" autofocus></label>
+        <label class="campo">O que fazer (opcional) <textarea name="detalhe" rows="2" maxlength="300"></textarea></label>
+        <label class="campo">Projeto <select name="projeto"></select></label>
+        <label class="campo">Meta <select name="meta"></select></label>
+        <label class="campo">Prioridade
+            <select name="prioridade"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
+        </label>
+        <label class="campo" id="campoTipo">Tipo
+            <select name="tipo">
+                <option value="data">Um dia específico</option>
+                <option value="dias">Repete (todo dia ou dias marcados)</option>
+            </select>
+        </label>
+        <div class="campo" id="campoDias">Dias da semana <div id="opcoesDias" class="opcoes"></div></div>
+        <label class="campo"><span id="rotuloData"></span> <input name="data" type="date" required></label>
+        <label class="campo" id="campoAte">Até <input name="ate" type="date"></label>
+        <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 12px">
+            <input name="postergavel" type="checkbox" style="width: 18px; height: 18px; flex: none; accent-color: var(--feito)">
+            Pode ser postergada se eu pausar o projeto
+        </label>
+        <p id="erroTarefa" class="atrasada" role="alert"></p>
+        <div class="botoes">
+            <button type="button" id="apagarTarefa" class="perigo">Apagar</button>
+            <button type="button" data-fechar>Cancelar</button>
+            <button class="principal">Salvar</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Ficha: um pop-up que serve para descrição, pausa, obstáculo, atalho, anotação e recompensa -->
+<dialog id="janelaFicha" aria-labelledby="tituloFicha">
+    <form id="formFicha">
+        <h2 id="tituloFicha"></h2>
+        <div id="camposFicha"></div>
+        <p id="erroFicha" class="atrasada" role="alert"></p>
+        <div class="botoes">
+            <button type="button" id="apagarFicha" class="perigo">Apagar</button>
+            <button type="button" id="extraFicha"></button>
+            <button type="button" id="fecharFicha">Cancelar</button>
+            <button class="principal">Salvar</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Resumo da semana -->
+<dialog id="janelaResumo" aria-labelledby="tituloResumo">
+    <div class="cabecalho">
+        <button id="semanaAnterior" aria-label="Semana anterior">◀</button>
+        <h2 id="tituloResumo" style="text-align: center"></h2>
+        <button id="semanaSeguinte" aria-label="Semana seguinte">▶</button>
+    </div>
+    <h3 id="tituloFeitas"></h3>
+    <div id="feitasResumo"></div>
+    <h3 id="tituloAtrasadas"></h3>
+    <div id="atrasadasResumo"></div>
+    <label class="campo">Como foi a semana? <textarea id="relato" rows="5"></textarea></label>
+    <div class="botoes">
+        <button data-fechar>Fechar</button>
+        <button id="salvarResumo" class="principal">Salvar resumo</button>
+    </div>
+</dialog>
+
+<script src="configuracao.js"></script>
+<script>
+    // ===== 1. AJUDANTES =====
+    function pegar(id) { return document.getElementById(id); }
+
+    // Cria um pedaço de tela, tipo criar("p", "apagado", "Oi")
+    function criar(tag, classe, texto) {
+        const pedaco = document.createElement(tag);
+        if (classe) pedaco.className = classe;
+        if (texto !== undefined) pedaco.textContent = texto;
+        return pedaco;
+    }
+
+    // As datas são guardadas como texto, tipo "2027-01-05". Assim dá para comparar com < e >.
+    function hoje() {
+        const agora = new Date();
+        const mes = String(agora.getMonth() + 1).padStart(2, "0");
+        const dia = String(agora.getDate()).padStart(2, "0");
+        return agora.getFullYear() + "-" + mes + "-" + dia;
+    }
+    function somarDias(data, quantos) {
+        const d = new Date(data + "T00:00:00Z");
+        d.setUTCDate(d.getUTCDate() + quantos);
+        return d.toISOString().slice(0, 10);
+    }
+    function diaDaSemana(data) { return new Date(data + "T00:00:00Z").getUTCDay(); } // 0 é domingo
+    function diaMes(data) { return data.slice(8) + "/" + data.slice(5, 7); }
+    // Um mês é guardado como "2027-01"
+    function mesDe(data) { return data.slice(0, 7); }
+    // Em que mês da barra uma data conta. O que é de antes de 2027 entra em janeiro,
+    // para a barra já andar com o que você começou em dezembro de 2026.
+    function mesDaConta(data) { return data < "2027-01-01" ? "2027-01" : mesDe(data); }
+    function nomeDoMes(mes) { return MESES[Number(mes.slice(5)) - 1]; }
+    function ultimoDia(mes) { return new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0)).toISOString().slice(0, 10); }
+    function porcento(valor) {
+        const casas = valor > 0 && valor < 0.1 ? 1 : 0;
+        return (valor * 100).toFixed(casas).replace(".", ",") + "%";
+    }
+
+    const NOMES_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+    const ICONES = ["📚", "🛒", "💪", "💻", "🥗", "💰", "✈️", "🎯", "🏠", "❤️"];
+    const CORES = ["#5aa9ff", "#ff9f5a", "#ff7eb6", "#ffd95a", "#4fd1c5", "#ff7b7b"];
+
+    // ===== 2. MEMÓRIA =====
+    function novoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+    function dadosIniciais() {
+        const antigos = JSON.parse(localStorage.getItem("diasAnki")) || []; // o que foi marcado na versão 1
+        const comeco = antigos.concat(hoje()).sort()[0];
+        return {
+            projetos: [
+                { id: "ingles", nome: "Inglês", icone: "📚", cor: CORES[0], fim: "2027-12-31" },
+                { id: "loja", nome: "Loja", icone: "🛒", cor: CORES[1], fim: "2027-12-31" },
+                { id: "saude", nome: "Vida saudável", icone: "💪", cor: CORES[2], fim: "2027-12-31" },
+                { id: "programar", nome: "Programação", icone: "💻", cor: CORES[3], fim: "2027-12-31" }
+            ],
+            // dias: em que dias da semana repete (lista vazia = uma vez só). feitos: datas já marcadas.
+            tarefas: [
+                { id: "anki", projeto: "ingles", nome: "Anki", detalhe: "Revisão do dia", data: comeco, dias: [0, 1, 2, 3, 4, 5, 6], feitos: antigos }
+            ],
+            metas: [],
+            resumos: {} // a chave é a segunda-feira da semana
+        };
+    }
+
+    // Completa o que foi salvo em versões antigas do app, sem perder nada.
+    function atualizarDados(d) {
+        d.metas = d.metas || [];
+        for (const projeto of d.projetos) {
+            projeto.descricao = projeto.descricao || "";
+            for (const lista of ["pausas", "diasRuins", "atalhos", "obstaculos", "diario"]) projeto[lista] = projeto[lista] || [];
+            projeto.recompensas = projeto.recompensas || {};
+            projeto.pausas.forEach((pausa, numero) => { pausa.id = pausa.id || pausa.inicio + "-" + numero; });
+            for (const obstaculo of projeto.obstaculos) obstaculo.tentativas = obstaculo.tentativas || [];
+        }
+        // Na versão 2, a "meta do mês" era um tipo de tarefa. Agora ela vira uma meta de verdade.
+        for (const tarefa of d.tarefas.filter(t => t.doMes && !t.apagado)) {
+            d.metas.push({
+                id: tarefa.id, projeto: tarefa.projeto, nome: tarefa.nome, objetivo: tarefa.detalhe, prioridade: "media",
+                inicio: mesDe(tarefa.data) + "-01", alvo: tarefa.data, feitaEm: tarefa.feitos[0] || null
+            });
+        }
+        d.tarefas = d.tarefas.filter(t => !t.doMes || t.apagado);
+        for (const tarefa of d.tarefas) {
+            tarefa.meta = tarefa.meta || null;
+            tarefa.prioridade = tarefa.prioridade || (tarefa.id === "anki" ? "alta" : "media");
+            tarefa.ate = tarefa.ate || "";
+            tarefa.postergavel = tarefa.postergavel !== false;
+            tarefa.criadaEm = tarefa.criadaEm || "";
+        }
+        d.versao = 3;
+        return d;
+    }
+
+    function ler(chave) { return JSON.parse(localStorage.getItem(chave)); }
+    function guardar(chave, valor) { localStorage.setItem(chave, JSON.stringify(valor)); }
+
+    const salvo = ler("metas2027");
+    // Antes de atualizar, guarda uma cópia de como estava.
+    if (salvo && salvo.versao !== 3) localStorage.setItem("metas2027-versao2", JSON.stringify(salvo));
+    let dados = atualizarDados(salvo || dadosIniciais());
+
+    // Quem entrou com o Google: { uid, email }. Sem login, fica null.
+    let conta = null;
+    // Como os dados estavam na última vez que este aparelho e a nuvem combinaram.
+    let base = {};
+    function chaveDaConta(uid) { return "metas2027-conta-" + uid; }
+
+    // Com login, cada conta tem o seu espaço no aparelho. O que foi feito sem conta continua em "metas2027".
+    function guardarNoAparelho() {
+        if (conta) guardar(chaveDaConta(conta.uid), { dados: dados, base: base });
+        else guardar("metas2027", dados);
+    }
+
+    function salvar() {
+        guardarNoAparelho();
+        mostrar();
+        if (conta) enviarLogo();
+    }
+
+    // Apagados ficam guardados com apagado: true, para os resumos antigos não perderem o que foi feito.
+    function projetosAtivos() { return dados.projetos.filter(p => !p.apagado); }
+    function tarefasDe(projeto) { return dados.tarefas.filter(t => !t.apagado && t.projeto === projeto.id); }
+    function tarefasAtivas() { return dados.tarefas.filter(t => !t.apagado); }
+    function projetoDa(tarefa) { return dados.projetos.find(p => p.id === tarefa.projeto); } // serve para meta também
+    function metasDe(projeto) { return dados.metas.filter(m => !m.apagado && m.projeto === projeto.id); }
+    function tarefasDaMeta(meta) { return dados.tarefas.filter(t => !t.apagado && t.meta === meta.id); }
+    function metaDa(tarefa) { return dados.metas.find(m => m.id === tarefa.meta && !m.apagado) || null; }
+
+    // ===== 3. CONTAS =====
+    function repete(tarefa) { return tarefa.dias.length > 0; }
+
+    // ----- Pausa e dia ruim -----
+    function pausaDe(projeto) { return projeto.pausas.find(p => !p.fim) || null; }
+    function estavaPausado(projeto, dia) {
+        return projeto.pausas.some(p => dia >= p.inicio && (p.fim ? dia < p.fim : dia <= hoje()));
+    }
+    // Até que dia o "deveria" conta. Com o projeto pausado, ele congela no dia da pausa.
+    function diaDeReferencia(projeto) { return pausaDe(projeto) ? pausaDe(projeto).inicio : hoje(); }
+    function emDiaRuim(projeto) { return projeto.diasRuins.includes(hoje()); }
+
+    // Com o projeto pausado, só continua valendo a tarefa que não pode ser postergada.
+    function estaParada(tarefa) { return tarefa.postergavel && pausaDe(projetoDa(tarefa)) !== null; }
+
+    function diasEntre(a, b) { return (new Date(b) - new Date(a)) / 86400000; }
+
+    // As tarefas que vão mudar de data quando o projeto for despausado, e para quando.
+    // Só as de um dia específico. A que repete não anda: os dias parados só saem da conta.
+    function tarefasQueAndam(projeto) {
+        const pausa = pausaDe(projeto);
+        const mudancas = [];
+        for (const tarefa of tarefasDe(projeto)) {
+            if (repete(tarefa) || !tarefa.postergavel || estaFeita(tarefa) || tarefa.data < pausa.inicio) continue;
+            // Se a tarefa foi criada no meio da pausa, conta só os dias depois disso.
+            const inicio = tarefa.criadaEm > pausa.inicio ? tarefa.criadaEm : pausa.inicio;
+            let data = somarDias(tarefa.data, diasEntre(inicio, hoje()));
+            if (data > projeto.fim) data = projeto.fim; // nunca passa do prazo do projeto
+            if (data > tarefa.data) mudancas.push({ tarefa: tarefa, data: data });
+        }
+        return mudancas;
+    }
+
+    function despausar(projeto) {
+        const mudancas = tarefasQueAndam(projeto);
+        const dias = diasEntre(pausaDe(projeto).inicio, hoje());
+        if (mudancas.length > 0 && !confirm("Despausar? O projeto ficou parado " + dias + (dias === 1 ? " dia" : " dias")
+            + ". Tarefas que vão mudar de data:\n" + mudancas.map(m => m.tarefa.nome + ": de " + diaMes(m.tarefa.data) + " para " + diaMes(m.data)).join("\n"))) return;
+        for (const mudanca of mudancas) {
+            mudanca.tarefa.data = mudanca.data;
+            const meta = metaDa(mudanca.tarefa);
+            if (meta && meta.alvo < mudanca.data) meta.alvo = mudanca.data; // a meta estica junto
+        }
+        pausaDe(projeto).fim = hoje();
+        salvar();
+    }
+
+    function mudarDiaRuim(projeto, ligar) {
+        projeto.diasRuins = projeto.diasRuins.filter(dia => dia !== hoje());
+        if (ligar) projeto.diasRuins.push(hoje());
+    }
+    function todosEmDiaRuim() { return projetosAtivos().length > 0 && projetosAtivos().every(emDiaRuim); }
+
+    // Todas as datas em que a tarefa acontece. Dias de pausa saem da conta,
+    // e em dia ruim só ficam as de prioridade alta. O que já foi feito sempre conta.
+    let datasGuardadas = new Map(); // guarda o resultado para não refazer a conta toda hora
+    function datasDa(tarefa) {
+        if (!repete(tarefa)) return [tarefa.data];
+        const chave = tarefa.id + hoje();
+        if (datasGuardadas.has(chave)) return datasGuardadas.get(chave);
+        const datas = new Set(tarefa.feitos);
+        const projeto = projetoDa(tarefa);
+        const fim = tarefa.ate && tarefa.ate < projeto.fim ? tarefa.ate : projeto.fim;
+        for (let dia = tarefa.data; dia <= fim; dia = somarDias(dia, 1)) {
+            if (!tarefa.dias.includes(diaDaSemana(dia))) continue;
+            if (tarefa.postergavel && estavaPausado(projeto, dia)) continue;
+            if (projeto.diasRuins.includes(dia) && tarefa.prioridade !== "alta") continue;
+            datas.add(dia);
+        }
+        const lista = [...datas].sort();
+        datasGuardadas.set(chave, lista);
+        return lista;
+    }
+
+    function estaFeita(tarefa, dia) {
+        return repete(tarefa) ? tarefa.feitos.includes(dia) : tarefa.feitos.length > 0;
+    }
+
+    // ----- REGRA DO PROGRESSO -----
+    // Cada mês vale uma fatia igual do projeto: 100% dividido por 12 (ou até o mês do prazo).
+    // Dentro do mês, uma parte vem das diárias (tudo que repete) e o resto vem das metas.
+    // Meta com tarefas enche pelas tarefas feitas sobre o total. Meta sem tarefas é marcada direto.
+    // Meta de vários meses conta em cada mês pelas tarefas que caem nele.
+    // Tarefa de um dia só, sem meta, vale como uma meta pequena do mês dela.
+    // Para mudar essa divisão, troque o número abaixo. 0.5 é metade para cada.
+    const PESO_DIARIAS = 0.5;
+
+    function mesesDo(projeto) {
+        const meses = [];
+        for (let numero = 1; numero <= 12; numero++) {
+            const mes = "2027-" + String(numero).padStart(2, "0");
+            if (mes <= mesDe(projeto.fim)) meses.push(mes);
+        }
+        return meses;
+    }
+
+    // Quanto de um período já passou, até ontem: 0 é nada, 1 é tudo.
+    // Conta até ontem para o dia de hoje não aparecer como atraso logo de manhã.
+    function parteQuePassou(inicio, fim, referencia) {
+        if (referencia > fim) return 1;
+        if (referencia <= inicio) return 0;
+        return diasEntre(inicio, referencia) / (diasEntre(inicio, fim) + 1);
+    }
+
+    // Progresso de uma tarefa. Com "mes", olha só os dias daquele mês.
+    function progressoDaTarefa(tarefa, mes) {
+        const datas = datasDa(tarefa).filter(dia => !mes || mesDaConta(dia) === mes);
+        if (datas.length === 0) return null;
+        const referencia = diaDeReferencia(projetoDa(tarefa));
+        return {
+            real: datas.filter(dia => estaFeita(tarefa, dia)).length / datas.length,
+            deveria: datas.filter(dia => dia < referencia).length / datas.length
+        };
+    }
+
+    function progressoDaMeta(meta, mes) {
+        const tarefas = tarefasDaMeta(meta);
+        if (tarefas.length > 0) return media(tarefas.map(t => progressoDaTarefa(t, mes)));
+        let inicio = meta.inicio;
+        let fim = meta.alvo;
+        if (mes) {
+            if (mes < mesDaConta(inicio) || mes > mesDaConta(fim)) return null;
+            if (mes > "2027-01" && inicio < mes + "-01") inicio = mes + "-01";
+            if (fim > ultimoDia(mes)) fim = ultimoDia(mes);
+        }
+        return { real: meta.feitaEm ? 1 : 0, deveria: parteQuePassou(inicio, fim, diaDeReferencia(projetoDa(meta))) };
+    }
+
+    function metaFeita(meta) {
+        const progresso = progressoDaMeta(meta);
+        return progresso !== null && progresso.real > 0.9999;
+    }
+
+    // Os meses em que a meta aparece: do início ao alvo, mais os meses das tarefas dela.
+    function metaNoMes(meta, mes) {
+        return (mes >= mesDaConta(meta.inicio) && mes <= mesDaConta(meta.alvo))
+            || tarefasDaMeta(meta).some(t => datasDa(t).some(dia => mesDaConta(dia) === mes));
+    }
+
+    // Devolve quanto do mês está feito (real) e quanto deveria estar (deveria), de 0 a 1.
+    function progressoDoMes(projeto, mes) {
+        const referencia = diaDeReferencia(projeto);
+        let previstos = 0, feitos = 0, passados = 0;
+        const metas = metasDe(projeto).map(meta => progressoDaMeta(meta, mes));
+        for (const tarefa of tarefasDe(projeto)) {
+            if (repete(tarefa)) {
+                for (const dia of datasDa(tarefa)) {
+                    if (mesDaConta(dia) !== mes) continue;
+                    previstos = previstos + 1;
+                    if (estaFeita(tarefa, dia)) feitos = feitos + 1;
+                    if (dia < referencia) passados = passados + 1;
+                }
+            } else if (!metaDa(tarefa)) {
+                metas.push(progressoDaTarefa(tarefa, mes));
+            }
+        }
+        const parteDiarias = previstos === 0 ? null : { real: feitos / previstos, deveria: passados / previstos };
+        const parteMetas = media(metas);
+        if (!parteDiarias) return parteMetas;  // só tem metas: elas valem o mês inteiro
+        if (!parteMetas) return parteDiarias;  // só tem diárias: elas valem o mês inteiro
+        const juntar = (a, b) => PESO_DIARIAS * a + (1 - PESO_DIARIAS) * b;
+        return { real: juntar(parteDiarias.real, parteMetas.real), deveria: juntar(parteDiarias.deveria, parteMetas.deveria) };
+    }
+
+    function media(lista) {
+        lista = lista.filter(item => item !== null);
+        if (lista.length === 0) return null;
+        let real = 0;
+        let deveria = 0;
+        for (const item of lista) {
+            real = real + item.real;
+            deveria = deveria + item.deveria;
+        }
+        return { real: real / lista.length, deveria: deveria / lista.length };
+    }
+
+    function progressoDoProjeto(projeto) {
+        if (tarefasDe(projeto).length === 0 && metasDe(projeto).length === 0) return null;
+        const partes = [];
+        for (const mes of mesesDo(projeto)) {
+            const parte = progressoDoMes(projeto, mes);
+            // Mês vazio que já passou sai da conta. Mês vazio que ainda vem conta como 0%.
+            if (parte) partes.push(parte);
+            else if (mes >= mesDe(hoje())) partes.push({ real: 0, deveria: 0 });
+        }
+        return media(partes);
+    }
+
+    // Dias que ficaram para trás. Nas que repetem, olha só os últimos 7 dias.
+    function diasAtrasados(tarefa) {
+        if (estaParada(tarefa)) return []; // projeto pausado não gera atraso
+        const limite = repete(tarefa) ? somarDias(hoje(), -7) : "";
+        return datasDa(tarefa).filter(dia => dia < hoje() && dia >= limite && !estaFeita(tarefa, dia));
+    }
+
+    // Metas sem tarefas que passaram da data alvo. As que têm tarefas já avisam pelas tarefas.
+    function metasAtrasadas(projeto) {
+        if (pausaDe(projeto)) return [];
+        return metasDe(projeto).filter(m => tarefasDaMeta(m).length === 0 && !m.feitaEm && m.alvo < hoje());
+    }
+
+    // Quantos dias seguidos o projeto cumpriu tudo que repete. Dia sem nada marcado não quebra a sequência.
+    function sequencia(projeto) {
+        const tarefas = tarefasDe(projeto).filter(repete);
+        if (tarefas.length === 0) return null;
+        const agenda = tarefas.map(t => ({ tarefa: t, datas: new Set(datasDa(t)) }));
+        const comeco = agenda.map(a => [...a.datas][0] || hoje()).sort()[0];
+        let total = 0;
+        for (let dia = hoje(); dia >= comeco; dia = somarDias(dia, -1)) {
+            const doDia = agenda.filter(a => a.datas.has(dia));
+            if (doDia.length === 0) continue;
+            if (doDia.every(a => estaFeita(a.tarefa, dia))) total = total + 1;
+            else if (dia !== hoje()) break;
+        }
+        return total;
+    }
+
+    // ===== 4. TELA =====
+    function desenharBarra(lugar, progresso) {
+        lugar.innerHTML = "";
+        const real = progresso ? progresso.real : 0;
+        const deveria = progresso ? progresso.deveria : 0;
+        const barra = criar("div", "barra");
+        barra.setAttribute("role", "img");
+        barra.setAttribute("aria-label", "Estou em " + porcento(real) + ", esperado até hoje " + porcento(deveria));
+        const barraEsperado = criar("div", "esperado");
+        barraEsperado.style.width = deveria * 100 + "%";
+        barraEsperado.style.minWidth = deveria > 0 ? "4px" : ""; // mesmo pouquinho, dá para ver
+        const barraFeito = criar("div", "feito");
+        barraFeito.style.width = real * 100 + "%";
+        barraFeito.style.minWidth = real > 0 ? "4px" : "";
+        barra.append(barraEsperado, barraFeito);
+        const marcadores = criar("div", "marcadores");
+        marcadores.append(criar("span", "", "0%"));
+        for (const ponto of [25, 50, 75, 100]) {
+            const alcancou = real * 100 >= ponto - 0.0001;
+            const texto = criar("span", alcancou ? "alcancado" : "", (alcancou ? "✓ " : "") + ponto + "%");
+            texto.style.left = ponto + "%";
+            marcadores.append(texto);
+            if (ponto < 100) {
+                const risco = criar("div", "risco");
+                risco.style.left = ponto + "%";
+                barra.append(risco);
+            }
+        }
+        lugar.append(barra, marcadores);
+    }
+
+    // As duas barras do topo: a do ano inteiro e, embaixo, a do mês atual.
+    function desenharAnoEMes(lugar, doAno, doMes) {
+        lugar.innerHTML = "";
+        for (const [nome, progresso] of [["2027 inteiro", doAno], [nomeDoMes(mesParaAbrir()), doMes]]) {
+            const titulo = criar("div", "titulo-barra");
+            titulo.append(criar("strong", "", nome), criar("span", progresso ? "" : "apagado", progresso
+                ? porcento(progresso.real) + " (esperado até hoje: " + porcento(progresso.deveria) + ")" : "Sem tarefas ainda"));
+            const espaco = criar("div");
+            desenharBarra(espaco, progresso);
+            lugar.append(titulo, ...espaco.children);
+        }
+    }
+
+    // O progresso no mês atual, que troca sozinho quando o mês vira. Vazio se o projeto não tem nada nele.
+    function progressoDoMesAtual(projeto) {
+        return mesesDo(projeto).includes(mesParaAbrir()) ? progressoDoMes(projeto, mesParaAbrir()) : null;
+    }
+
+    function marcar(tarefa, dia) {
+        if (estaFeita(tarefa, dia)) {
+            tarefa.feitos = repete(tarefa) ? tarefa.feitos.filter(d => d !== dia) : [];
+        } else {
+            // Na que repete, guarda o dia da tarefa. Na única, guarda o dia em que foi feita.
+            tarefa.feitos.push(repete(tarefa) ? dia : hoje());
+        }
+        salvar();
+    }
+
+    function etiquetaPrioridade(item) { return criar("span", "etiqueta", item.prioridade === "alta" ? "Alta" : item.prioridade === "baixa" ? "Baixa" : "Média"); }
+
+    // Barra pequena, sem os marcadores, com o número do lado.
+    function miniBarra(progresso) {
+        const barra = criar("span", "barra");
+        for (const [classe, valor] of [["esperado", progresso.deveria], ["feito", progresso.real]]) {
+            const cor = criar("span", classe);
+            cor.style.width = valor * 100 + "%";
+            barra.append(cor);
+        }
+        barra.setAttribute("aria-hidden", "true");
+        return [barra, criar("span", "valor", porcento(progresso.real))];
+    }
+
+    // Uma linha de tarefa. Sem "dia", aparece sem a caixinha de marcar.
+    function linhaTarefa(tarefa, dia, aviso, atrasada) {
+        const linha = criar("div", "tarefa");
+        const rotulo = criar(dia ? "label" : "div", "texto");
+        if (dia) {
+            const caixa = criar("input");
+            caixa.type = "checkbox";
+            caixa.checked = estaFeita(tarefa, dia);
+            if (caixa.checked) linha.classList.add("feita");
+            caixa.addEventListener("change", () => marcar(tarefa, dia));
+            rotulo.append(caixa);
+        }
+        const texto = criar("div", "texto");
+        const nome = criar("div", "nome", tarefa.nome);
+        if (tarefa.prioridade !== "media") nome.append(etiquetaPrioridade(tarefa));
+        texto.append(nome);
+        const projeto = projetoDa(tarefa);
+        const resto = projetoDaPagina() ? [] : [projeto.icone + " " + projeto.nome]; // na página do projeto não precisa repetir
+        if (tarefa.detalhe) resto.push(tarefa.detalhe);
+        if (resto.length > 0) texto.append(criar("div", "apagado", resto.join(" · ")));
+        if (metaDa(tarefa)) texto.append(criar("div", "apagado nome-da-meta", "🎯 " + metaDa(tarefa).nome));
+        if (aviso) texto.append(criar("div", atrasada ? "atrasada" : "apagado", aviso));
+        rotulo.append(texto);
+        const editar = criar("button", "editar", "Editar");
+        editar.type = "button";
+        editar.setAttribute("aria-label", "Editar " + tarefa.nome);
+        editar.addEventListener("click", () => abrirFormTarefa(tarefa));
+        linha.append(rotulo, editar);
+        return linha;
+    }
+
+    // Tarefa que repete e ficou para trás: um botão por dia, para marcar o que foi feito e esquecido.
+    function linhaDiasPerdidos(tarefa, dias) {
+        const linha = linhaTarefa(tarefa, null, "Faltou marcar:", true);
+        const botoes = criar("div", "dias");
+        for (const dia of dias) {
+            const botao = criar("button", "", diaMes(dia));
+            botao.setAttribute("aria-label", "Marcar " + tarefa.nome + " de " + diaMes(dia) + " como feita");
+            botao.addEventListener("click", () => marcar(tarefa, dia));
+            botoes.append(botao);
+        }
+        linha.querySelector(".nome").parentElement.append(botoes);
+        return linha;
+    }
+
+    // Meta sem tarefas: marca direto nela.
+    function linhaMeta(meta, aviso, atrasada) {
+        const linha = criar("div", "tarefa" + (meta.feitaEm ? " feita" : ""));
+        const rotulo = criar("label");
+        const caixa = criar("input");
+        caixa.type = "checkbox";
+        caixa.checked = Boolean(meta.feitaEm);
+        caixa.addEventListener("change", function() {
+            meta.feitaEm = caixa.checked ? hoje() : null;
+            salvar();
+        });
+        const texto = criar("div", "texto");
+        const nome = criar("div", "nome", "🎯 " + meta.nome);
+        if (meta.prioridade !== "media") nome.append(etiquetaPrioridade(meta));
+        texto.append(nome);
+        if (!projetoDaPagina()) texto.append(criar("div", "apagado", projetoDa(meta).icone + " " + projetoDa(meta).nome));
+        if (aviso) texto.append(criar("div", atrasada ? "atrasada" : "apagado", aviso));
+        rotulo.append(caixa, texto);
+        const editar = criar("button", "editar", "Editar");
+        editar.setAttribute("aria-label", "Editar a meta " + meta.nome);
+        editar.addEventListener("click", () => abrirFormMeta(meta));
+        linha.append(rotulo, editar);
+        return linha;
+    }
+
+    // ----- Revisão dos obstáculos -----
+    // Obstáculos com solução em que já chegou o dia de ver se funcionou. Não contam na barra.
+    function revisoesDe(projeto) {
+        if (pausaDe(projeto) || emDiaRuim(projeto)) return [];
+        return projeto.obstaculos.filter(precisaRever);
+    }
+    function precisaRever(obstaculo) { return !obstaculo.resolvidoEm && obstaculo.solucao !== "" && obstaculo.rever <= hoje(); }
+
+    function botoesDaRevisao(projeto, obstaculo) {
+        const acoes = criar("div", "acoes");
+        const sim = criar("button", "pequeno deu-certo", "Deu certo");
+        sim.addEventListener("click", function() {
+            obstaculo.resolvidoEm = hoje();
+            salvar();
+        });
+        const nao = criar("button", "pequeno", "Não deu certo");
+        nao.addEventListener("click", () => fichaNovaSolucao(obstaculo));
+        acoes.append(sim, nao);
+        return acoes;
+    }
+
+    function linhaRevisao(projeto, obstaculo) {
+        const linha = criar("div", "tarefa");
+        const fora = criar("div", "texto");
+        const texto = criar("div", "texto");
+        texto.append(criar("div", "nome", "🚧 " + obstaculo.texto));
+        if (!projetoDaPagina()) texto.append(criar("div", "apagado", projeto.icone + " " + projeto.nome));
+        texto.append(criar("div", "apagado", "Solução: " + obstaculo.solucao));
+        if (obstaculo.rever < hoje()) texto.append(criar("div", "atrasada", "Era para ver em " + diaMes(obstaculo.rever)));
+        texto.append(botoesDaRevisao(projeto, obstaculo));
+        fora.append(texto);
+        linha.append(fora);
+        return linha;
+    }
+
+    // As revisões marcadas para hoje. As que passaram da data entram junto com as atrasadas.
+    function linhasDeRevisaoHoje(projeto) {
+        return revisoesDe(projeto).filter(o => o.rever === hoje()).map(o => linhaRevisao(projeto, o));
+    }
+
+    // As linhas do que ficou para trás em um projeto.
+    function linhasAtrasadas(projeto) {
+        const mostra = item => !emDiaRuim(projeto) || item.prioridade === "alta"; // em dia ruim, só as de prioridade alta
+        const itens = metasAtrasadas(projeto).filter(mostra).map(m => ({ data: m.alvo, linha: linhaMeta(m, "Meta atrasada, era para " + diaMes(m.alvo), true) }));
+        for (const tarefa of tarefasDe(projeto).filter(mostra)) {
+            const perdidos = diasAtrasados(tarefa);
+            if (perdidos.length === 0) continue;
+            itens.push({ data: perdidos[0], linha: repete(tarefa)
+                ? linhaDiasPerdidos(tarefa, perdidos)
+                : linhaTarefa(tarefa, tarefa.data, avisoDePrazo(tarefa), true) });
+        }
+        for (const o of revisoesDe(projeto).filter(o => o.rever < hoje())) itens.push({ data: o.rever, linha: linhaRevisao(projeto, o) });
+        return itens;
+    }
+    function porData(a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }
+
+    // O aviso de prazo de uma tarefa que não repete.
+    function avisoDePrazo(tarefa) {
+        const atrasada = diasAtrasados(tarefa).length > 0;
+        return (atrasada ? "Atrasada, era para " : NOMES_DIAS[diaDaSemana(tarefa.data)] + ", ") + diaMes(tarefa.data);
+    }
+
+    function mostrarGeral() {
+        const projetos = projetosAtivos();
+        desenharAnoEMes(pegar("barraGeral"), media(projetos.map(progressoDoProjeto)), media(projetos.map(progressoDoMesAtual)));
+    }
+
+    // O que é para hoje, mais o que foi adiantado e feito hoje.
+    function tarefasDeHoje(tarefas) {
+        return tarefas.filter(function(t) {
+            if (estaFeita(t, hoje())) return repete(t) || t.data === hoje() || t.feitos[0] === hoje();
+            if (estaParada(t)) return false;
+            if (emDiaRuim(projetoDa(t)) && t.prioridade !== "alta") return false;
+            return datasDa(t).includes(hoje());
+        });
+    }
+
+    function mostrarHoje() {
+        const lista = pegar("listaHoje");
+        lista.innerHTML = "";
+        const tarefas = tarefasDeHoje(tarefasAtivas());
+        const feitas = tarefas.filter(t => estaFeita(t, hoje())).length;
+        pegar("contagemHoje").textContent = tarefas.length ? feitas + " de " + tarefas.length : "";
+        const atrasadas = projetosAtivos().flatMap(linhasAtrasadas).sort(porData); // os atrasados vêm no topo
+        lista.append(...atrasadas.map(item => item.linha));
+        for (const projeto of projetosAtivos()) lista.append(...linhasDeRevisaoHoje(projeto));
+        for (const tarefa of tarefas) lista.append(linhaTarefa(tarefa, hoje()));
+        const ruim = todosEmDiaRuim();
+        if (lista.children.length === 0) lista.append(criar("p", "apagado", ruim ? "Nenhuma tarefa de prioridade alta para hoje." : "Nada marcado para hoje."));
+        pegar("diaRuimGeral").setAttribute("aria-pressed", ruim);
+        pegar("diaRuimGeral").textContent = ruim ? "Dia ruim: ligado" : "Dia ruim";
+    }
+
+    function textoSequencia(seguidos) { return "🔥 " + seguidos + (seguidos === 1 ? " dia seguido" : " dias seguidos"); }
+
+    function mostrarProjetos() {
+        const lista = pegar("listaProjetos");
+        lista.innerHTML = "";
+        for (const projeto of projetosAtivos()) {
+            const linha = criar("button", "projeto");
+            const nome = criar("span", "nome");
+            const icone = criar("span", "icone", projeto.icone);
+            icone.style.background = projeto.cor;
+            const textos = criar("span", "", projeto.nome);
+            const seguidos = sequencia(projeto);
+            if (seguidos !== null) {
+                textos.append(criar("span", "sequencia", textoSequencia(seguidos)));
+            }
+            const doMes = progressoDoMesAtual(projeto);
+            if (doMes) {
+                textos.append(criar("span", "sequencia", nomeDoMes(mesParaAbrir()) + ": " + porcento(doMes.real)));
+            }
+            nome.append(icone, textos);
+
+            const meio = criar("div", "progresso");
+            const progresso = progressoDoProjeto(projeto);
+            if (progresso) desenharBarra(meio, progresso);
+            else meio.append(criar("span", "apagado", "Sem tarefas ainda. Toque para adicionar."));
+
+            const atrasadas = tarefasDe(projeto).filter(t => diasAtrasados(t).length > 0).length + metasAtrasadas(projeto).length;
+            const alerta = criar("span", atrasadas ? "atrasada" : "apagado");
+            if (pausaDe(projeto)) alerta.textContent = "⏸ Pausado";
+            else if (atrasadas) alerta.textContent = "⚠ " + atrasadas + (atrasadas === 1 ? " atrasada" : " atrasadas");
+            else if (progresso) alerta.textContent = "Em dia";
+
+            linha.append(nome, meio, alerta);
+            linha.addEventListener("click", () => abrirProjeto(projeto)); // clique 1: o resumo
+            const abrir = criar("button", "abrir", "Abrir ▶");
+            abrir.setAttribute("aria-label", "Abrir a página de " + projeto.nome);
+            abrir.addEventListener("click", () => irParaPagina(projeto)); // clique 2: a página
+            const caixa = criar("div", "linha-projeto");
+            caixa.append(linha, abrir);
+            lista.append(caixa);
+        }
+        if (projetosAtivos().length === 0) lista.append(criar("p", "apagado", "Crie seu primeiro projeto."));
+    }
+
+    function mostrarAcompanhamento() {
+        const lista = pegar("listaAcompanhamento");
+        lista.innerHTML = "";
+        const itens = [];
+        const limite = somarDias(hoje(), 7);
+        for (const projeto of projetosAtivos()) {
+            for (const meta of metasDe(projeto)) {
+                if (pausaDe(projeto)) continue;
+                if (tarefasDaMeta(meta).length === 0 && !meta.feitaEm && meta.alvo >= hoje() && meta.alvo <= limite) {
+                    itens.push({ data: meta.alvo, linha: linhaMeta(meta, "Meta até " + diaMes(meta.alvo)) });
+                }
+            }
+            for (const tarefa of tarefasDe(projeto)) {
+                if (estaParada(tarefa)) continue;
+                if (tarefa.dias.length === 7) continue; // a que é todo dia já aparece em "Hoje"
+                for (const dia of datasDa(tarefa)) {
+                    if (dia > hoje() && dia <= limite && !estaFeita(tarefa, dia)) {
+                        itens.push({ data: dia, linha: linhaTarefa(tarefa, dia, NOMES_DIAS[diaDaSemana(dia)] + ", " + diaMes(dia)) });
+                    }
+                }
+            }
+        }
+        itens.sort(porData);
+        for (const item of itens) lista.append(item.linha);
+        if (itens.length === 0) lista.append(criar("p", "apagado", "Nada marcado para os próximos 7 dias."));
+    }
+
+    function mostrarResumos() {
+        const lista = pegar("listaResumos");
+        lista.innerHTML = "";
+        const semanas = Object.keys(dados.resumos).sort().reverse();
+        for (const segunda of semanas) {
+            const botao = criar("button", "semana");
+            const contas = tarefasDaSemana(segunda);
+            botao.append(criar("strong", "", nomeDaSemana(segunda)));
+            botao.append(criar("div", "apagado", contas.feitas.length + " feitas · " + contas.atrasadas.length + " atrasadas"));
+            botao.addEventListener("click", () => abrirResumo(segunda));
+            lista.append(botao);
+        }
+        if (semanas.length === 0) lista.append(criar("p", "apagado", "Os resumos que você salvar aparecem aqui."));
+    }
+
+    function mostrar() {
+        datasGuardadas = new Map(); // os dados mudaram, então refaz as contas
+        mostrarGeral();
+        mostrarHoje();
+        mostrarProjetos();
+        mostrarAcompanhamento();
+        mostrarResumos();
+        if (pegar("janelaProjeto").open) mostrarJanelaProjeto();
+        mostrarPagina();
+        if (pegar("janelaFormMeta").open) mostrarTarefasDaMeta();
+    }
+
+    // ===== 5. RESUMO E PÁGINA DO PROJETO =====
+    let projetoAberto = null;
+    let mesesAbertos = new Set();
+
+    function mesParaAbrir() { return mesDaConta(hoje()); }
+
+    function abrirProjeto(projeto) {
+        projetoAberto = projeto.id;
+        mesesAbertos = new Set([mesParaAbrir()]);
+        mostrarJanelaProjeto();
+        pegar("janelaProjeto").showModal();
+    }
+
+    function mostrarJanelaProjeto() {
+        const projeto = dados.projetos.find(p => p.id === projetoAberto);
+        if (!projeto || projeto.apagado) { pegar("janelaProjeto").close(); return; }
+        pegar("tituloProjeto").textContent = projeto.icone + " " + projeto.nome;
+        pegar("prazoProjeto").textContent = numerosDo(projeto);
+        desenharBarra(pegar("barraProjeto"), progressoDoProjeto(projeto));
+        listarDiarias(projeto, pegar("diariasProjeto"));
+        listarMeses(projeto, pegar("mesesProjeto"));
+    }
+
+    // Estas servem tanto para o resumo quanto para a página do projeto.
+    function prazoDo(projeto) { return "Prazo: " + diaMes(projeto.fim) + "/" + projeto.fim.slice(0, 4); }
+
+    function numerosDo(projeto) {
+        const progresso = progressoDoProjeto(projeto);
+        return prazoDo(projeto)
+            + (progresso ? " · feito " + porcento(progresso.real) + " · esperado até hoje " + porcento(progresso.deveria) : "");
+    }
+
+    function listarDiarias(projeto, diarias) {
+        diarias.innerHTML = "";
+        for (const tarefa of tarefasDe(projeto).filter(repete)) {
+            diarias.append(linhaTarefa(tarefa, null, textoRepeticao(tarefa)));
+        }
+        if (diarias.children.length === 0) diarias.append(criar("p", "apagado", "Nenhuma ainda."));
+    }
+
+    function textoRepeticao(tarefa) {
+        const quando = tarefa.dias.length === 7 ? "Todo dia" : tarefa.dias.map(d => NOMES_DIAS[d]).join(", ");
+        return quando + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " dia feito" : " dias feitos");
+    }
+
+    // O que aparece dentro de uma meta: o objetivo, as tarefas e os botões.
+    function conteudoDaMeta(meta) {
+        const partes = [];
+        const periodo = diaMes(meta.inicio) + " a " + diaMes(meta.alvo);
+        partes.push(criar("p", "apagado", periodo + (meta.objetivo ? " · " + meta.objetivo : "")));
+        const tarefas = tarefasDaMeta(meta).slice().sort(porData);
+        for (const tarefa of tarefas) {
+            // A que repete ganha a caixinha de hoje, quando hoje é dia dela.
+            if (repete(tarefa)) partes.push(linhaTarefa(tarefa, datasDa(tarefa).includes(hoje()) ? hoje() : null, textoRepeticao(tarefa)));
+            else partes.push(linhaTarefa(tarefa, tarefa.data, avisoDePrazo(tarefa), diasAtrasados(tarefa).length > 0));
+        }
+        if (tarefas.length === 0) partes.push(linhaMeta(meta, "Sem tarefas. Marque aqui quando concluir."));
+        const acoes = criar("div", "acoes");
+        const nova = criar("button", "pequeno", "Nova tarefa");
+        nova.addEventListener("click", () => abrirFormTarefa(null, meta.projeto, meta));
+        const editar = criar("button", "pequeno", "Editar meta");
+        editar.addEventListener("click", () => abrirFormMeta(meta));
+        acoes.append(nova, editar);
+        partes.push(acoes);
+        return partes;
+    }
+
+    function rotuloDaMeta(meta) {
+        const rotulo = criar("span", "rotulo", (metaFeita(meta) ? "✓ " : "") + meta.nome);
+        if (meta.prioridade !== "media") rotulo.append(etiquetaPrioridade(meta));
+        return rotulo;
+    }
+
+    // Um bloco que abre e fecha e lembra se estava aberto.
+    function blocoQueAbre(chave, conteudoDoTitulo) {
+        const bloco = criar("details");
+        bloco.open = mesesAbertos.has(chave);
+        bloco.addEventListener("toggle", () => bloco.open ? mesesAbertos.add(chave) : mesesAbertos.delete(chave));
+        const titulo = criar("summary", "com-barra");
+        titulo.append(...conteudoDoTitulo);
+        bloco.append(titulo);
+        return bloco;
+    }
+
+    // Os meses com as metas dentro. Dá para marcar coisas de qualquer mês, até dos que ainda vêm.
+    function listarMeses(projeto, lugar) {
+        const metas = metasDe(projeto).slice().sort((a, b) => a.alvo < b.alvo ? -1 : 1);
+        const soltas = tarefasDe(projeto).filter(t => !repete(t) && !metaDa(t)).sort(porData);
+        const meses = new Set(mesesDo(projeto).concat(soltas.map(t => mesDaConta(t.data)), metas.map(m => mesDaConta(m.inicio)), metas.map(m => mesDaConta(m.alvo))));
+        lugar.innerHTML = "";
+        for (const mes of [...meses].sort()) {
+            const noAno = mesesDo(projeto).includes(mes);
+            const doMes = progressoDoMes(projeto, mes);
+            const nome = criar("strong", "rotulo", nomeDoMes(mes) + (mes.startsWith("2027") ? "" : " de " + mes.slice(0, 4)));
+            const bloco = blocoQueAbre(mes, [nome, ...(noAno && doMes ? miniBarra(doMes) : [criar("span", "apagado", noAno ? "vazio" : "fora da barra")])]);
+            for (const meta of metas.filter(m => metaNoMes(m, mes))) {
+                const dentro = blocoQueAbre(mes + meta.id, [rotuloDaMeta(meta), ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 })]);
+                dentro.append(...conteudoDaMeta(meta));
+                bloco.append(dentro);
+            }
+            for (const tarefa of soltas.filter(t => mesDaConta(t.data) === mes)) {
+                bloco.append(linhaTarefa(tarefa, tarefa.data, avisoDePrazo(tarefa), diasAtrasados(tarefa).length > 0));
+            }
+            if (noAno) {
+                const acoes = criar("div", "acoes");
+                const botao = criar("button", "pequeno", "Nova meta em " + nomeDoMes(mes).toLowerCase());
+                botao.addEventListener("click", () => abrirFormMeta(null, projeto, mes));
+                acoes.append(botao);
+                bloco.append(acoes);
+            }
+            lugar.append(bloco);
+        }
+    }
+
+    // A página do projeto usa o final do endereço, tipo index.html#projeto/ingles.
+    // Assim o botão de voltar do navegador e do celular também funciona.
+    function irParaPagina(projeto) { location.hash = "projeto/" + projeto.id; }
+
+    function projetoDaPagina() {
+        if (!location.hash.startsWith("#projeto/")) return null;
+        const id = location.hash.slice("#projeto/".length);
+        return projetosAtivos().find(p => p.id === id) || null;
+    }
+
+    function mostrarPagina() {
+        const projeto = projetoDaPagina();
+        pegar("paginaInicial").hidden = projeto !== null;
+        pegar("paginaProjeto").hidden = projeto === null;
+        if (!projeto) return;
+        const seguidos = sequencia(projeto);
+        pegar("iconePagina").textContent = projeto.icone;
+        pegar("iconePagina").style.background = projeto.cor;
+        pegar("nomePagina").textContent = projeto.nome;
+        pegar("numerosPagina").textContent = prazoDo(projeto) + (seguidos === null ? "" : " · " + textoSequencia(seguidos));
+        desenharAnoEMes(pegar("barraPagina"), progressoDoProjeto(projeto), progressoDoMesAtual(projeto));
+
+        pegar("descricaoPagina").textContent = projeto.descricao || "Por que você quer isso? Escreva uma frase para lembrar.";
+        pegar("descricaoPagina").classList.toggle("apagado", !projeto.descricao);
+        mostrarPausaEDiaRuim(projeto);
+        mostrarAtalhos(projeto);
+        mostrarHojeDoProjeto(projeto);
+        mostrarMetasDoMes(projeto);
+        mostrarSemanaDoProjeto(projeto);
+        listarMeses(projeto, pegar("mesesPagina"));
+        mostrarObstaculos(projeto);
+        mostrarDiario(projeto);
+        mostrarRecompensas(projeto);
+    }
+
+    // Esvazia a lista, põe as linhas e, se não tiver nenhuma, mostra o texto.
+    function preencher(id, linhas, textoVazio) {
+        const lista = pegar(id);
+        lista.innerHTML = "";
+        lista.append(...linhas);
+        if (linhas.length === 0) lista.append(criar("p", "apagado", textoVazio));
+    }
+
+    function mostrarPausaEDiaRuim(projeto) {
+        const pausa = pausaDe(projeto);
+        const aviso = pegar("avisoPausa");
+        aviso.hidden = !pausa;
+        if (pausa) aviso.textContent = "⏸ Pausado desde " + diaMes(pausa.inicio) + ". Motivo: " + pausa.motivo + (pausa.detalhe ? " (" + pausa.detalhe + ")" : "") + ".";
+        pegar("botaoPausar").textContent = pausa ? "Despausar projeto" : "Pausar projeto";
+        pegar("botaoDiaRuim").setAttribute("aria-pressed", emDiaRuim(projeto));
+        pegar("botaoDiaRuim").textContent = emDiaRuim(projeto) ? "Dia ruim: ligado" : "Dia ruim";
+    }
+
+    function mostrarHojeDoProjeto(projeto) {
+        const linhas = linhasAtrasadas(projeto).sort(porData).map(item => item.linha); // os atrasados vêm no topo
+        linhas.push(...linhasDeRevisaoHoje(projeto));
+        for (const tarefa of tarefasDeHoje(tarefasDe(projeto))) {
+            const outroDia = !repete(tarefa) && tarefa.data !== hoje(); // foi feita hoje, mas era de outro dia
+            linhas.push(linhaTarefa(tarefa, hoje(), outroDia ? "Feita hoje, era para " + diaMes(tarefa.data) : "Hoje, " + diaMes(hoje())));
+        }
+        let vazio = "Nada marcado para hoje.";
+        if (pausaDe(projeto)) vazio = "Projeto pausado.";
+        else if (emDiaRuim(projeto)) vazio = "Nenhuma tarefa de prioridade alta para hoje.";
+        preencher("hojePagina", linhas, vazio);
+    }
+
+    function mostrarMetasDoMes(projeto) {
+        const mes = mesParaAbrir(); // muda sozinho quando vira o mês
+        pegar("tituloMetasDoMes").textContent = "Metas de " + nomeDoMes(mes).toLowerCase();
+        const cartoes = [];
+        for (const meta of metasDe(projeto).filter(m => metaNoMes(m, mes)).sort((a, b) => a.alvo < b.alvo ? -1 : 1)) {
+            const cartao = criar("div", "meta");
+            const titulo = criar("div", "com-barra");
+            titulo.append(rotuloDaMeta(meta), ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 }));
+            cartao.append(titulo, ...conteudoDaMeta(meta));
+            cartoes.push(cartao);
+        }
+        preencher("metasDoMes", cartoes, "Nenhuma meta ainda. Crie uma e coloque as tarefas dentro dela.");
+    }
+
+    function mostrarSemanaDoProjeto(projeto) {
+        const linhas = [];
+        const segunda = segundaDa(hoje());
+        for (let numero = 0; numero < 7; numero++) {
+            const dia = somarDias(segunda, numero);
+            const doDia = tarefasDe(projeto).filter(t => datasDa(t).includes(dia));
+            if (doDia.length === 0) continue;
+            linhas.push(criar("p", "titulo-dia", NOMES_DIAS[diaDaSemana(dia)] + ", " + diaMes(dia) + (dia === hoje() ? " (hoje)" : "")));
+            for (const tarefa of doDia) linhas.push(linhaTarefa(tarefa, dia));
+        }
+        preencher("semanaPagina", linhas, "Nenhuma tarefa nesta semana.");
+    }
+
+    // Uma linha com texto que abre alguma coisa ao clicar.
+    function itemClicavel(titulo, detalhe, aoClicar, atrasada) {
+        const item = criar("div", "item");
+        const botao = criar("button", "rotulo", titulo);
+        if (detalhe) botao.append(criar("div", atrasada ? "atrasada" : "apagado", detalhe));
+        botao.addEventListener("click", aoClicar);
+        item.append(botao);
+        return item;
+    }
+
+    function mostrarAtalhos(projeto) {
+        preencher("listaAtalhos", projeto.atalhos.map(function(atalho) {
+            const item = criar("div", "item");
+            const link = criar("a", "rotulo", atalho.nome);
+            if (enderecoValido(atalho.endereco)) link.href = atalho.endereco;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            const editar = criar("button", "pequeno", "Editar");
+            editar.setAttribute("aria-label", "Editar o atalho " + atalho.nome);
+            editar.addEventListener("click", () => fichaAtalho(projeto, atalho));
+            item.append(link, editar);
+            return item;
+        }), "Guarde aqui os links que você mais usa: Drive, sites, cursos.");
+    }
+
+    function mostrarObstaculos(projeto) {
+        // Os abertos primeiro, os resolvidos no fim.
+        const ordem = projeto.obstaculos.slice().sort((a, b) => Boolean(a.resolvidoEm) - Boolean(b.resolvidoEm));
+        preencher("listaObstaculos", ordem.map(function(o) {
+            let detalhe = "Falta criar uma solução. Toque para escrever.";
+            let alerta = true;
+            if (o.resolvidoEm) { detalhe = "✓ Resolvido em " + diaMes(o.resolvidoEm); alerta = false; }
+            else if (precisaRever(o)) detalhe = "Hora de ver (" + diaMes(o.rever) + "): a solução deu certo? " + o.solucao;
+            else if (o.solucao) { detalhe = "Ver em " + diaMes(o.rever) + " · " + o.solucao; alerta = false; }
+            if (o.tentativas.length > 0) detalhe = detalhe + " · " + (o.tentativas.length + 1) + "ª tentativa";
+            const item = itemClicavel(o.texto, detalhe, () => fichaObstaculo(projeto, o), alerta);
+            if (precisaRever(o)) item.append(botoesDaRevisao(projeto, o));
+            return item;
+        }), "Nada travando agora.");
+    }
+
+    function mostrarDiario(projeto) {
+        // As mais novas primeiro.
+        const ordem = projeto.diario.slice().reverse().sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : 0);
+        preencher("listaDiario", ordem.map(function(nota) {
+            // Fechada, mostra só a data. Clicar na data abre e fecha a anotação.
+            // Se tiver mais de uma no mesmo dia, da segunda em diante aparece o número dela.
+            const numero = projeto.diario.filter(n => n.data === nota.data).indexOf(nota) + 1;
+            const titulo = diaMes(nota.data) + "/" + nota.data.slice(0, 4) + (numero > 1 ? " (" + numero + "ª do dia)" : "");
+            const bloco = blocoQueAbre("diario" + nota.id, [criar("span", "rotulo", titulo)]);
+            const acoes = criar("div", "acoes");
+            const editar = criar("button", "pequeno", "Editar");
+            editar.addEventListener("click", () => fichaAnotacao(projeto, nota));
+            acoes.append(editar);
+            bloco.append(criar("p", "anotacao", nota.texto), acoes);
+            return bloco;
+        }), "Nenhuma anotação ainda.");
+    }
+
+    function mostrarRecompensas(projeto) {
+        const progresso = progressoDoProjeto(projeto);
+        preencher("listaRecompensas", [25, 50, 75, 100].map(function(ponto) {
+            const alcancou = progresso !== null && progresso.real * 100 >= ponto - 0.0001;
+            const item = criar("div", "item");
+            const texto = criar("span", "rotulo" + (projeto.recompensas[ponto] ? "" : " apagado"), projeto.recompensas[ponto] || "Escolha uma recompensa");
+            const editar = criar("button", "pequeno", "Editar");
+            editar.setAttribute("aria-label", "Editar a recompensa de " + ponto + "%");
+            editar.addEventListener("click", () => fichaRecompensa(projeto, ponto));
+            item.append(criar("span", "marco" + (alcancou ? " alcancado" : ""), (alcancou ? "✓ " : "") + ponto + "%"), texto, editar);
+            return item;
+        }), "");
+    }
+
+    // ----- Fichas: cada função diz quais campos aparecem e o que fazer ao salvar -----
+    let fichaAtual = null;
+    let valoresIniciais = "";
+
+    function valoresDaFicha() {
+        const valores = {};
+        for (const campo of pegar("camposFicha").querySelectorAll("[name]")) valores[campo.name] = campo.value.trim();
+        return valores;
+    }
+
+    function abrirFicha(ficha) {
+        fichaAtual = ficha;
+        pegar("tituloFicha").textContent = ficha.titulo;
+        pegar("erroFicha").textContent = "";
+        const lugar = pegar("camposFicha");
+        lugar.innerHTML = "";
+        for (const campo of ficha.campos) {
+            const rotulo = criar("label", "campo", campo.rotulo);
+            const entrada = criar(campo.tipo === "texto-longo" ? "textarea" : campo.opcoes ? "select" : "input");
+            entrada.name = campo.nome;
+            entrada.autofocus = campo === ficha.campos[0]; // o cursor já começa no primeiro campo
+            if (campo.tipo === "texto-longo") entrada.rows = campo.linhas || 3;
+            else if (campo.opcoes) for (const opcao of campo.opcoes) entrada.append(criar("option", "", opcao));
+            else entrada.type = campo.tipo || "text";
+            entrada.required = Boolean(campo.obrigatorio);
+            if (campo.valor) entrada.value = campo.valor;
+            rotulo.append(entrada);
+            lugar.append(rotulo);
+        }
+        for (const linha of ficha.historico || []) lugar.append(criar("p", "apagado", linha));
+        pegar("apagarFicha").hidden = !ficha.aoApagar;
+        pegar("extraFicha").hidden = !ficha.extra;
+        if (ficha.extra) pegar("extraFicha").textContent = ficha.extra.texto;
+        valoresIniciais = JSON.stringify(valoresDaFicha());
+        pegar("janelaFicha").showModal();
+    }
+
+    function podeSairDaFicha() {
+        return JSON.stringify(valoresDaFicha()) === valoresIniciais || confirm("Sair sem salvar o que você escreveu?");
+    }
+    pegar("fecharFicha").addEventListener("click", () => fecharJanela(pegar("janelaFicha")));
+    pegar("janelaFicha").addEventListener("cancel", evento => { if (!podeSairDaFicha()) evento.preventDefault(); }); // tecla Esc
+    pegar("formFicha").addEventListener("submit", function(evento) {
+        evento.preventDefault();
+        const erro = fichaAtual.aoSalvar(valoresDaFicha());
+        pegar("erroFicha").textContent = erro || "";
+        if (erro) return;
+        pegar("janelaFicha").close();
+        salvar();
+    });
+    pegar("apagarFicha").addEventListener("click", function() {
+        if (!confirm("Apagar?")) return;
+        fichaAtual.aoApagar();
+        pegar("janelaFicha").close();
+        salvar();
+    });
+    pegar("extraFicha").addEventListener("click", function() {
+        fichaAtual.extra.fazer();
+        pegar("janelaFicha").close();
+        salvar();
+    });
+
+    function fichaDescricao(projeto) {
+        abrirFicha({
+            titulo: "Por que você quer isso?",
+            campos: [{ nome: "texto", rotulo: "Uma frase para lembrar nos dias difíceis", tipo: "texto-longo", valor: projeto.descricao }],
+            aoSalvar: v => { projeto.descricao = v.texto; }
+        });
+    }
+
+    function fichaPausa(projeto) {
+        abrirFicha({
+            titulo: "Pausar projeto",
+            campos: [
+                { nome: "motivo", rotulo: "Motivo", opcoes: ["Viagem", "Doença", "Falta de tempo", "Outra prioridade", "Desânimo", "Outro"] },
+                { nome: "detalhe", rotulo: "Descrição (opcional)", tipo: "texto-longo" }
+            ],
+            aoSalvar: v => { projeto.pausas.push({ id: novoId(), inicio: hoje(), fim: null, motivo: v.motivo, detalhe: v.detalhe }); }
+        });
+    }
+
+    function fichaNovoObstaculo(projeto) {
+        abrirFicha({
+            titulo: "O que está travando?",
+            campos: [{ nome: "texto", rotulo: "Obstáculo", tipo: "texto-longo", obrigatorio: true }],
+            aoSalvar: function(v) {
+                if (!v.texto) return "Escreva o que está travando.";
+                projeto.obstaculos.push({ id: novoId(), texto: v.texto, criadoEm: hoje(), solucao: "", rever: "", resolvidoEm: null, tentativas: [] });
+            }
+        });
+    }
+
+    // As soluções que já foram tentadas e não funcionaram.
+    function historicoDo(obstaculo) {
+        return obstaculo.tentativas.map(t => "✗ Não deu certo em " + diaMes(t.em) + ": " + t.solucao);
+    }
+
+    // "Não deu certo": guarda a tentativa e pede outra solução com outra data.
+    function fichaNovaSolucao(obstaculo) {
+        abrirFicha({
+            titulo: "Vamos tentar outra coisa",
+            campos: [
+                { nome: "solucao", rotulo: "Nova solução para: " + obstaculo.texto, tipo: "texto-longo", obrigatorio: true },
+                { nome: "rever", rotulo: "Quando quero ver se deu certo", tipo: "date", obrigatorio: true }
+            ],
+            historico: historicoDo(obstaculo).concat("✗ Não deu certo agora: " + obstaculo.solucao),
+            aoSalvar: function(v) {
+                if (!v.solucao) return "Escreva a nova solução.";
+                if (v.rever <= hoje()) return "Escolha uma data depois de hoje, para dar tempo de testar.";
+                obstaculo.tentativas.push({ solucao: obstaculo.solucao, em: hoje() });
+                Object.assign(obstaculo, v);
+            }
+        });
+    }
+
+    function fichaObstaculo(projeto, obstaculo) {
+        abrirFicha({
+            titulo: "Obstáculo",
+            historico: historicoDo(obstaculo),
+            campos: [
+                { nome: "texto", rotulo: "O que está travando", tipo: "texto-longo", valor: obstaculo.texto, obrigatorio: true },
+                { nome: "solucao", rotulo: "Solução que vou tentar", tipo: "texto-longo", valor: obstaculo.solucao, obrigatorio: true },
+                { nome: "rever", rotulo: "Quando quero ver se solucionou", tipo: "date", valor: obstaculo.rever, obrigatorio: true }
+            ],
+            aoSalvar: function(v) {
+                if (!v.texto || !v.solucao) return "Preencha o obstáculo e a solução.";
+                Object.assign(obstaculo, v);
+            },
+            aoApagar: () => { projeto.obstaculos = projeto.obstaculos.filter(o => o !== obstaculo); },
+            extra: {
+                texto: obstaculo.resolvidoEm ? "Reabrir" : "Já resolvi",
+                fazer: () => { obstaculo.resolvidoEm = obstaculo.resolvidoEm ? null : hoje(); }
+            }
+        });
+    }
+
+    // Só aceita endereço de site (http ou https).
+    function enderecoValido(texto) {
+        try { return ["http:", "https:"].includes(new URL(texto).protocol); } catch (erro) { return false; }
+    }
+
+    function fichaAtalho(projeto, atalho) {
+        abrirFicha({
+            titulo: atalho ? "Editar atalho" : "Novo atalho",
+            campos: [
+                { nome: "nome", rotulo: "Nome", valor: atalho && atalho.nome, obrigatorio: true },
+                { nome: "endereco", rotulo: "Link", valor: atalho && atalho.endereco, obrigatorio: true }
+            ],
+            aoSalvar: function(v) {
+                if (!v.nome) return "Escreva um nome.";
+                if (!/^[a-z]+:/i.test(v.endereco)) v.endereco = "https://" + v.endereco;
+                if (!enderecoValido(v.endereco)) return "Esse link não parece certo. Copie o endereço direto do navegador.";
+                if (atalho) Object.assign(atalho, v);
+                else projeto.atalhos.push({ id: novoId(), nome: v.nome, endereco: v.endereco });
+            },
+            aoApagar: atalho && (() => { projeto.atalhos = projeto.atalhos.filter(a => a !== atalho); })
+        });
+    }
+
+    function fichaAnotacao(projeto, nota) {
+        abrirFicha({
+            titulo: nota ? "Anotação" : "Nova anotação",
+            campos: [
+                { nome: "data", rotulo: "Data", tipo: "date", valor: nota ? nota.data : hoje(), obrigatorio: true },
+                { nome: "texto", rotulo: "O que aconteceu?", tipo: "texto-longo", linhas: 8, valor: nota && nota.texto, obrigatorio: true }
+            ],
+            aoSalvar: function(v) {
+                if (!v.texto) return "Escreva alguma coisa.";
+                if (nota) Object.assign(nota, v);
+                else projeto.diario.push({ id: novoId(), data: v.data, texto: v.texto });
+            },
+            aoApagar: nota && (() => { projeto.diario = projeto.diario.filter(n => n !== nota); })
+        });
+    }
+
+    function fichaRecompensa(projeto, ponto) {
+        abrirFicha({
+            titulo: "Recompensa de " + ponto + "%",
+            campos: [{ nome: "texto", rotulo: "O que você ganha ao chegar aqui?", tipo: "texto-longo", valor: projeto.recompensas[ponto] }],
+            aoSalvar: v => { projeto.recompensas[ponto] = v.texto; }
+        });
+    }
+
+    window.addEventListener("hashchange", function() {
+        if (pegar("janelaProjeto").open) pegar("janelaProjeto").close();
+        mesesAbertos = new Set([mesParaAbrir()]);
+        mostrar();
+        window.scrollTo(0, 0);
+    });
+
+    // ===== 6. FORMULÁRIOS =====
+    // Botões de escolher. Com varios = true dá para marcar mais de um.
+    function montarOpcoes(lugar, valores, escolhidos, desenhar, varios) {
+        lugar.innerHTML = "";
+        for (const valor of valores) {
+            const botao = criar("button");
+            botao.type = "button";
+            botao.dataset.valor = valor;
+            botao.setAttribute("aria-pressed", escolhidos.includes(valor));
+            desenhar(botao, valor);
+            botao.addEventListener("click", function() {
+                const estava = botao.getAttribute("aria-pressed") === "true";
+                if (!varios) for (const outro of lugar.children) outro.setAttribute("aria-pressed", "false");
+                botao.setAttribute("aria-pressed", varios ? !estava : true);
+            });
+            lugar.append(botao);
+        }
+    }
+    function escolhidos(lugar) {
+        return [...lugar.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.valor);
+    }
+
+    let projetoEditado = null;
+    const formProjeto = pegar("formProjeto");
+
+    function abrirFormProjeto(projeto) {
+        projetoEditado = projeto;
+        const novo = { nome: "", fim: "2027-12-31", icone: "🎯", cor: CORES[projetosAtivos().length % CORES.length] };
+        const base = projeto || novo;
+        pegar("tituloFormProjeto").textContent = projeto ? "Editar projeto" : "Novo projeto";
+        pegar("apagarProjeto").hidden = !projeto;
+        formProjeto.elements.nome.value = base.nome;
+        formProjeto.elements.fim.value = base.fim;
+        montarOpcoes(pegar("opcoesIcone"), ICONES, [base.icone], (b, v) => { b.textContent = v; });
+        montarOpcoes(pegar("opcoesCor"), CORES, [base.cor], (b, v) => {
+            b.style.background = v;
+            b.setAttribute("aria-label", "Cor " + (CORES.indexOf(v) + 1));
+        });
+        pegar("janelaFormProjeto").showModal();
+    }
+
+    formProjeto.addEventListener("submit", function(evento) {
+        evento.preventDefault();
+        const nome = formProjeto.elements.nome.value.trim();
+        if (!nome) return;
+        const projeto = projetoEditado || {
+            id: novoId(), descricao: "", pausas: [], diasRuins: [], atalhos: [], obstaculos: [], diario: [], recompensas: {}
+        };
+        projeto.nome = nome;
+        projeto.fim = formProjeto.elements.fim.value;
+        projeto.icone = escolhidos(pegar("opcoesIcone"))[0];
+        projeto.cor = escolhidos(pegar("opcoesCor"))[0];
+        if (!projetoEditado) dados.projetos.push(projeto);
+        pegar("janelaFormProjeto").close();
+        salvar();
+    });
+
+    pegar("apagarProjeto").addEventListener("click", function() {
+        if (!confirm("Apagar o projeto \"" + projetoEditado.nome + "\" com as metas e as tarefas dele?")) return;
+        for (const tarefa of tarefasDe(projetoEditado)) tarefa.apagado = true;
+        for (const meta of metasDe(projetoEditado)) meta.apagado = true;
+        projetoEditado.apagado = true;
+        pegar("janelaFormProjeto").close();
+        salvar();
+    });
+
+    // ----- Meta -----
+    let metaEditada = null;
+    let projetoDaMeta = null;
+    const formMeta = pegar("formMeta");
+
+    function abrirFormMeta(meta, projeto, mes) {
+        metaEditada = meta;
+        projetoDaMeta = meta ? projetoDa(meta) : projeto;
+        const campos = formMeta.elements;
+        const mesInicial = mes || mesParaAbrir();
+        campos.nome.value = meta ? meta.nome : "";
+        campos.objetivo.value = meta ? meta.objetivo : "";
+        campos.prioridade.value = meta ? meta.prioridade : "media";
+        campos.inicio.value = meta ? meta.inicio : mesInicial + "-01";
+        campos.alvo.value = meta ? meta.alvo : ultimoDia(mesInicial);
+        campos.todosMeses.checked = false;
+        pegar("erroMeta").textContent = "";
+        ajustarFormMeta();
+        mostrarTarefasDaMeta();
+        pegar("janelaFormMeta").showModal();
+    }
+
+    function ajustarFormMeta() {
+        const campos = formMeta.elements;
+        pegar("tituloFormMeta").textContent = metaEditada ? "Editar meta" : "Nova meta";
+        pegar("apagarMeta").hidden = !metaEditada;
+        // Repetir só faz sentido para meta nova que cabe em um mês.
+        const umMesSo = mesDe(campos.inicio.value) === mesDe(campos.alvo.value);
+        pegar("campoTodosMeses").hidden = Boolean(metaEditada) || !umMesSo;
+    }
+    formMeta.elements.inicio.addEventListener("change", ajustarFormMeta);
+    formMeta.elements.alvo.addEventListener("change", ajustarFormMeta);
+
+    function mostrarTarefasDaMeta() {
+        const tarefas = metaEditada ? tarefasDaMeta(metaEditada).slice().sort(porData) : [];
+        preencher("tarefasDaMeta", tarefas.map(t => linhaTarefa(t, null, repete(t) ? textoRepeticao(t) : avisoDePrazo(t))),
+            "Nenhuma ainda. Sem tarefas, você marca a meta direto.");
+    }
+
+    // Devolve true se deu certo salvar.
+    function salvarMeta() {
+        const campos = formMeta.elements;
+        if (!formMeta.reportValidity()) return false;
+        const nome = campos.nome.value.trim();
+        let erro = "";
+        if (!nome) erro = "Escreva o nome da meta.";
+        else if (campos.inicio.value > campos.alvo.value) erro = "A data inicial está depois da data alvo.";
+        else if (campos.alvo.value > projetoDaMeta.fim) erro = "A data alvo está depois do prazo do projeto (" + diaMes(projetoDaMeta.fim) + ").";
+        pegar("erroMeta").textContent = erro;
+        if (erro) return false;
+        const nova = !metaEditada;
+        const meta = metaEditada || { id: novoId(), projeto: projetoDaMeta.id, feitaEm: null };
+        meta.nome = nome;
+        meta.objetivo = campos.objetivo.value.trim();
+        meta.prioridade = campos.prioridade.value;
+        meta.inicio = campos.inicio.value;
+        meta.alvo = campos.alvo.value;
+        if (nova) dados.metas.push(meta);
+        // Cria uma meta igual, separada, em cada mês seguinte.
+        if (nova && campos.todosMeses.checked && !pegar("campoTodosMeses").hidden) {
+            for (const mes of mesesDo(projetoDaMeta)) {
+                if (mes <= mesDe(meta.alvo)) continue;
+                const fim = ultimoDia(mes) > projetoDaMeta.fim ? projetoDaMeta.fim : ultimoDia(mes);
+                dados.metas.push({ ...meta, id: novoId(), inicio: mes + "-01", alvo: fim });
+            }
+        }
+        metaEditada = meta;
+        salvar();
+        return true;
+    }
+
+    formMeta.addEventListener("submit", function(evento) {
+        evento.preventDefault();
+        if (salvarMeta()) pegar("janelaFormMeta").close();
+    });
+
+    // A tarefa precisa de uma meta que já existe, então salva a meta antes de abrir a tarefa.
+    pegar("tarefaNaMeta").addEventListener("click", function() {
+        if (!salvarMeta()) return;
+        ajustarFormMeta();
+        abrirFormTarefa(null, metaEditada.projeto, metaEditada);
+    });
+
+    pegar("apagarMeta").addEventListener("click", function() {
+        const tarefas = tarefasDaMeta(metaEditada);
+        if (!confirm("Apagar a meta \"" + metaEditada.nome + "\"" + (tarefas.length ? " e as tarefas dela (" + tarefas.length + ")" : "") + "?")) return;
+        for (const tarefa of tarefas) tarefa.apagado = true;
+        metaEditada.apagado = true;
+        pegar("janelaFormMeta").close();
+        salvar();
+    });
+
+    // ----- Tarefa -----
+    let tarefaEditada = null;
+    const formTarefa = pegar("formTarefa");
+
+    function ajustarFormTarefa() {
+        const vaiRepetir = formTarefa.elements.tipo.value === "dias";
+        pegar("campoDias").hidden = !vaiRepetir;
+        pegar("campoAte").hidden = !vaiRepetir;
+        pegar("rotuloData").textContent = vaiRepetir ? "Começa em" : "Data";
+        pegar("erroTarefa").textContent = "";
+    }
+    formTarefa.elements.tipo.addEventListener("change", ajustarFormTarefa);
+
+    // A lista de metas muda conforme o projeto escolhido.
+    function listarMetasNoForm(escolhida) {
+        const campos = formTarefa.elements;
+        campos.meta.innerHTML = "";
+        const nenhuma = criar("option", "", "Sem meta");
+        nenhuma.value = "";
+        campos.meta.append(nenhuma);
+        for (const meta of metasDe({ id: campos.projeto.value })) {
+            const opcao = criar("option", "", meta.nome + " (até " + diaMes(meta.alvo) + ")");
+            opcao.value = meta.id;
+            campos.meta.append(opcao);
+        }
+        campos.meta.value = escolhida || "";
+    }
+    formTarefa.elements.projeto.addEventListener("change", () => listarMetasNoForm(""));
+
+    // Em tarefa nova, escolher a meta já sugere as datas e a prioridade dela.
+    function sugerirPelaMeta() {
+        const campos = formTarefa.elements;
+        const meta = dados.metas.find(m => m.id === campos.meta.value);
+        if (tarefaEditada || !meta) return;
+        campos.prioridade.value = meta.prioridade;
+        campos.data.value = meta.inicio > hoje() ? meta.inicio : hoje();
+        campos.ate.value = meta.alvo;
+    }
+    formTarefa.elements.meta.addEventListener("change", sugerirPelaMeta);
+
+    function abrirFormTarefa(tarefa, idProjeto, meta) {
+        if (projetosAtivos().length === 0) { abrirFormProjeto(null); return; }
+        tarefaEditada = tarefa;
+        const campos = formTarefa.elements;
+        pegar("tituloFormTarefa").textContent = tarefa ? "Editar tarefa" : "Nova tarefa";
+        pegar("apagarTarefa").hidden = !tarefa;
+        pegar("campoTipo").hidden = Boolean(tarefa); // o tipo não muda depois de criada
+        campos.projeto.innerHTML = "";
+        for (const projeto of projetosAtivos()) {
+            const opcao = criar("option", "", projeto.icone + " " + projeto.nome);
+            opcao.value = projeto.id;
+            campos.projeto.append(opcao);
+        }
+        campos.nome.value = tarefa ? tarefa.nome : "";
+        campos.detalhe.value = tarefa ? tarefa.detalhe : "";
+        campos.projeto.value = tarefa ? tarefa.projeto : idProjeto || projetosAtivos()[0].id;
+        campos.prioridade.value = tarefa ? tarefa.prioridade : "media";
+        campos.data.value = tarefa ? tarefa.data : hoje();
+        campos.ate.value = tarefa ? tarefa.ate : "";
+        campos.postergavel.checked = tarefa ? tarefa.postergavel : true;
+        campos.tipo.value = tarefa && repete(tarefa) ? "dias" : "data";
+        listarMetasNoForm(tarefa ? tarefa.meta : meta ? meta.id : "");
+        sugerirPelaMeta();
+        const dias = tarefa && repete(tarefa) ? tarefa.dias : [0, 1, 2, 3, 4, 5, 6];
+        montarOpcoes(pegar("opcoesDias"), [1, 2, 3, 4, 5, 6, 0], dias, (b, v) => { b.textContent = NOMES_DIAS[v]; }, true);
+        ajustarFormTarefa();
+        pegar("janelaFormTarefa").showModal();
+    }
+
+    formTarefa.addEventListener("submit", function(evento) {
+        evento.preventDefault();
+        const campos = formTarefa.elements;
+        const nome = campos.nome.value.trim();
+        const vaiRepetir = campos.tipo.value === "dias";
+        const dias = vaiRepetir ? escolhidos(pegar("opcoesDias")).map(Number) : [];
+        const data = campos.data.value;
+        const ate = vaiRepetir ? campos.ate.value : "";
+        const projeto = dados.projetos.find(p => p.id === campos.projeto.value);
+        let erro = "";
+        if (!nome) erro = "Escreva o nome da tarefa.";
+        else if (vaiRepetir && dias.length === 0) erro = "Escolha pelo menos um dia da semana.";
+        else if (data > projeto.fim) erro = "Essa data fica depois do prazo do projeto (" + diaMes(projeto.fim) + ").";
+        else if (ate && ate < data) erro = "O \"Até\" está antes do começo.";
+        pegar("erroTarefa").textContent = erro;
+        if (erro) return;
+        const tarefa = tarefaEditada || { id: novoId(), feitos: [], criadaEm: hoje() };
+        tarefa.nome = nome;
+        tarefa.detalhe = campos.detalhe.value.trim();
+        tarefa.projeto = projeto.id;
+        tarefa.meta = campos.meta.value || null;
+        tarefa.prioridade = campos.prioridade.value;
+        tarefa.data = data;
+        tarefa.ate = ate;
+        tarefa.postergavel = campos.postergavel.checked;
+        tarefa.dias = dias;
+        if (!tarefaEditada) dados.tarefas.push(tarefa);
+        pegar("janelaFormTarefa").close();
+        salvar();
+    });
+
+    pegar("apagarTarefa").addEventListener("click", function() {
+        if (!confirm("Apagar a tarefa \"" + tarefaEditada.nome + "\"?")) return;
+        tarefaEditada.apagado = true;
+        pegar("janelaFormTarefa").close();
+        salvar();
+    });
+
+    // ===== 7. RESUMO DA SEMANA (de segunda a domingo) =====
+    let semanaAberta = null;
+
+    function segundaDa(data) { return somarDias(data, -((diaDaSemana(data) + 6) % 7)); }
+
+    // A semana 01 é a que tem a primeira quinta-feira do ano, como nos calendários.
+    function nomeDaSemana(segunda) {
+        const quinta = somarDias(segunda, 3);
+        const diaDoAno = (new Date(quinta) - new Date(quinta.slice(0, 4) + "-01-01")) / 86400000;
+        const numero = String(Math.floor(diaDoAno / 7) + 1).padStart(2, "0");
+        return "Semana " + numero + " (" + diaMes(segunda) + " a " + diaMes(somarDias(segunda, 6)) + ")";
+    }
+
+    function tarefasDaSemana(segunda) {
+        const domingo = somarDias(segunda, 6);
+        const feitas = [];
+        const atrasadas = [];
+        for (const tarefa of dados.tarefas) {
+            const dias = tarefa.feitos.filter(dia => dia >= segunda && dia <= domingo).sort();
+            if (dias.length > 0) feitas.push({ tarefa: tarefa, dias: dias });
+            if (tarefa.apagado) continue;
+            let faltou;
+            if (repete(tarefa)) {
+                faltou = datasDa(tarefa).filter(dia => dia >= segunda && dia <= domingo && dia < hoje() && !estaFeita(tarefa, dia));
+            } else {
+                const venceu = tarefa.data <= domingo && tarefa.data < hoje();
+                const aindaAberta = tarefa.feitos.length === 0 || tarefa.feitos[0] > domingo;
+                faltou = venceu && aindaAberta && !estaParada(tarefa) ? [tarefa.data] : [];
+            }
+            if (faltou.length > 0) atrasadas.push({ tarefa: tarefa, dias: faltou });
+        }
+        // Metas sem tarefas também entram, porque são marcadas direto.
+        for (const meta of dados.metas) {
+            if (tarefasDaMeta(meta).length > 0) continue;
+            if (meta.feitaEm && meta.feitaEm >= segunda && meta.feitaEm <= domingo) feitas.push({ tarefa: meta, dias: [meta.feitaEm] });
+            const aberta = !meta.feitaEm || meta.feitaEm > domingo;
+            if (!meta.apagado && aberta && meta.alvo <= domingo && meta.alvo < hoje() && !pausaDe(projetoDa(meta))) {
+                atrasadas.push({ tarefa: meta, dias: [meta.alvo] });
+            }
+        }
+        return { feitas: feitas, atrasadas: atrasadas };
+    }
+
+    function abrirResumo(segunda) {
+        semanaAberta = segunda;
+        const contas = tarefasDaSemana(segunda);
+        pegar("tituloResumo").textContent = nomeDaSemana(segunda);
+        pegar("tituloFeitas").textContent = "Feitas: " + contas.feitas.length;
+        pegar("tituloAtrasadas").textContent = "Atrasadas: " + contas.atrasadas.length;
+        for (const [id, itens] of [["feitasResumo", contas.feitas], ["atrasadasResumo", contas.atrasadas]]) {
+            const lugar = pegar(id);
+            lugar.innerHTML = "";
+            for (const item of itens) {
+                lugar.append(criar("p", "", projetoDa(item.tarefa).icone + " " + item.tarefa.nome + " (" + item.dias.map(diaMes).join(", ") + ")"));
+            }
+            if (itens.length === 0) lugar.append(criar("p", "apagado", "Nenhuma."));
+        }
+        pegar("relato").value = dados.resumos[segunda] || "";
+        pegar("semanaSeguinte").disabled = segunda >= segundaDa(hoje());
+        pegar("semanaSeguinte").style.visibility = pegar("semanaSeguinte").disabled ? "hidden" : "";
+        if (!pegar("janelaResumo").open) pegar("janelaResumo").showModal();
+    }
+
+    // Ao trocar de semana, não deixa perder um relato que ainda não foi salvo.
+    function podeSairDoRelato() {
+        return pegar("relato").value === (dados.resumos[semanaAberta] || "") || confirm("Sair sem salvar o que você escreveu?");
+    }
+    pegar("semanaAnterior").addEventListener("click", () => { if (podeSairDoRelato()) abrirResumo(somarDias(semanaAberta, -7)); });
+    pegar("semanaSeguinte").addEventListener("click", () => { if (podeSairDoRelato()) abrirResumo(somarDias(semanaAberta, 7)); });
+    pegar("salvarResumo").addEventListener("click", function() {
+        dados.resumos[semanaAberta] = pegar("relato").value;
+        pegar("janelaResumo").close();
+        salvar();
+    });
+
+    // ===== 8. CÓPIA DE SEGURANÇA =====
+    pegar("botaoCopia").addEventListener("click", function() {
+        const link = criar("a");
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(dados)], { type: "application/json" }));
+        link.download = "metas-2027-" + hoje() + ".json";
+        link.click();
+    });
+    pegar("botaoRestaurar").addEventListener("click", () => pegar("arquivoCopia").click());
+    pegar("arquivoCopia").addEventListener("change", async function() {
+        const arquivo = this.files[0];
+        this.value = "";
+        if (!arquivo) return;
+        let copia = null;
+        try { copia = JSON.parse(await arquivo.text()); } catch (erro) { /* avisa logo abaixo */ }
+        if (!copia || !Array.isArray(copia.projetos) || !Array.isArray(copia.tarefas) || !copia.resumos) {
+            alert("Esse arquivo não é uma cópia do app de metas.");
+            return;
+        }
+        if (!confirm(conta ? "Trocar tudo que está na sua conta, em todos os aparelhos, pelo que está na cópia?"
+            : "Trocar tudo que está neste aparelho pelo que está na cópia?")) return;
+        dados = atualizarDados(copia);
+        salvar();
+    });
+
+    // ===== 9. BOTÕES E COMEÇO =====
+    pegar("botaoFoco").addEventListener("click", function() {
+        const ligado = document.body.classList.toggle("foco");
+        this.textContent = ligado ? "Sair do foco" : "Foco";
+        this.setAttribute("aria-pressed", ligado);
+    });
+    pegar("botaoTarefa").addEventListener("click", () => abrirFormTarefa(null));
+    pegar("botaoProjeto").addEventListener("click", () => abrirFormProjeto(null));
+    pegar("botaoResumo").addEventListener("click", () => abrirResumo(segundaDa(hoje())));
+    pegar("voltar").addEventListener("click", () => { location.hash = ""; });
+    pegar("abrirPagina").addEventListener("click", () => { location.hash = "projeto/" + projetoAberto; });
+    pegar("editarDescricao").addEventListener("click", () => fichaDescricao(projetoDaPagina()));
+    pegar("metaNaPagina").addEventListener("click", () => abrirFormMeta(null, projetoDaPagina()));
+    pegar("botaoObstaculo").addEventListener("click", () => fichaNovoObstaculo(projetoDaPagina()));
+    pegar("novoAtalho").addEventListener("click", () => fichaAtalho(projetoDaPagina(), null));
+    pegar("novaAnotacao").addEventListener("click", () => fichaAnotacao(projetoDaPagina(), null));
+    pegar("botaoPausar").addEventListener("click", function() {
+        const projeto = projetoDaPagina();
+        if (pausaDe(projeto)) despausar(projeto);
+        else fichaPausa(projeto);
+    });
+    pegar("botaoDiaRuim").addEventListener("click", function() {
+        const projeto = projetoDaPagina();
+        mudarDiaRuim(projeto, !emDiaRuim(projeto));
+        salvar();
+    });
+    // Na página inicial, o "Dia ruim" vale para todos os projetos.
+    pegar("diaRuimGeral").addEventListener("click", function() {
+        const ligar = !todosEmDiaRuim();
+        for (const projeto of projetosAtivos()) mudarDiaRuim(projeto, ligar);
+        salvar();
+    });
+    pegar("tarefaNaPagina").addEventListener("click", () => abrirFormTarefa(null, projetoDaPagina().id));
+    pegar("editarPagina").addEventListener("click", () => abrirFormProjeto(projetoDaPagina()));
+    pegar("tarefaNoProjeto").addEventListener("click", () => abrirFormTarefa(null, projetoAberto));
+    pegar("editarProjeto").addEventListener("click", () => abrirFormProjeto(dados.projetos.find(p => p.id === projetoAberto)));
+    // Fecha uma janela, avisando antes se tiver texto que não foi salvo.
+    function fecharJanela(janela) {
+        if (janela.id === "janelaResumo" && !podeSairDoRelato()) return;
+        if (janela.id === "janelaFicha" && !podeSairDaFicha()) return;
+        janela.close();
+    }
+    for (const botao of document.querySelectorAll("[data-fechar]")) {
+        botao.addEventListener("click", () => fecharJanela(botao.closest("dialog")));
+    }
+    // Coloca o X no topo de todas as janelas.
+    for (const janela of document.querySelectorAll("dialog")) {
+        const topo = criar("div", "topo-x");
+        const xis = criar("button", "", "✕");
+        xis.type = "button";
+        xis.setAttribute("aria-label", "Fechar");
+        xis.addEventListener("click", () => fecharJanela(janela));
+        topo.append(xis);
+        janela.prepend(topo);
+    }
+
+    // Se o app ficou aberto de um dia para o outro, atualiza ao voltar para ele. Ao sair, manda o que falta.
+    document.addEventListener("visibilitychange", function() {
+        if (!document.hidden) mostrar();
+        sincronizar();
+    });
+    // Se o app estiver aberto em duas abas, uma acompanha a outra.
+    window.addEventListener("storage", function(evento) {
+        if (evento.key !== (conta ? chaveDaConta(conta.uid) : "metas2027") || !evento.newValue) return;
+        const novo = JSON.parse(evento.newValue);
+        if (conta) base = novo.base;
+        aplicar(dados, atualizarDados(conta ? novo.dados : novo));
+        mostrar();
+    });
+
+    // ===== 10. JUNTAR DOIS APARELHOS =====
+    // Para juntar, comparo três versões: como era antes, como está aqui e como está na nuvem.
+    // O que só um lado mudou, vale a mudança dele. Se os dois mudaram a mesma coisa, vale a daqui.
+
+    function ehObjeto(valor) { return valor !== null && typeof valor === "object" && !Array.isArray(valor); }
+    // Vira texto com as chaves em ordem, para comparar sem se confundir com a ordem.
+    function emTexto(valor) {
+        return JSON.stringify(valor, (chave, v) => ehObjeto(v) ? Object.fromEntries(Object.entries(v).sort((a, b) => a[0] < b[0] ? -1 : 1)) : v);
+    }
+    function iguais(a, b) { return emTexto(a) === emTexto(b); }
+    function copiar(valor) { return valor === undefined ? undefined : JSON.parse(JSON.stringify(valor)); }
+
+    function juntar(antes, aqui, la) {
+        if (iguais(aqui, la) || iguais(la, antes)) return copiar(aqui);
+        if (iguais(aqui, antes) || aqui === undefined) return copiar(la);
+        if (Array.isArray(aqui) && Array.isArray(la)) return juntarListas(Array.isArray(antes) ? antes : [], aqui, la);
+        if (ehObjeto(aqui) && ehObjeto(la)) {
+            const junto = {};
+            for (const chave of new Set([...Object.keys(la), ...Object.keys(aqui)])) {
+                const valor = juntar(ehObjeto(antes) ? antes[chave] : undefined, aqui[chave], la[chave]);
+                if (valor !== undefined) junto[chave] = valor;
+            }
+            return junto;
+        }
+        return copiar(aqui);
+    }
+
+    // Nas listas, cada item é reconhecido pelo id. Datas marcadas são reconhecidas pela própria data.
+    function juntarListas(antes, aqui, la) {
+        const nome = item => ehObjeto(item) ? item.id || emTexto(item) : item;
+        const mapa = lista => new Map(lista.map(item => [nome(item), item]));
+        const [mAntes, mAqui, mLa] = [antes, aqui, la].map(mapa);
+        const junto = [];
+        for (const chave of new Set([...mLa.keys(), ...mAqui.keys()])) {
+            const valor = juntar(mAntes.get(chave), mAqui.get(chave), mLa.get(chave));
+            if (valor !== undefined) junto.push(valor);
+        }
+        return junto.every(item => !ehObjeto(item)) ? junto.sort() : junto;
+    }
+
+    // Passa os valores novos para dentro dos dados atuais, sem trocar os objetos.
+    // Assim, uma janela aberta continua editando a tarefa certa.
+    function aplicar(atual, novo) {
+        for (const chave of Object.keys(atual)) if (!(chave in novo)) delete atual[chave];
+        for (const chave of Object.keys(novo)) atual[chave] = aplicarValor(atual[chave], novo[chave]);
+    }
+    function aplicarValor(atual, novo) {
+        if (ehObjeto(atual) && ehObjeto(novo)) { aplicar(atual, novo); return atual; }
+        if (Array.isArray(atual) && Array.isArray(novo)) {
+            const itens = novo.map(item => aplicarValor(ehObjeto(item) && item.id ? atual.find(a => a.id === item.id) : undefined, item));
+            atual.splice(0, atual.length, ...itens);
+            return atual;
+        }
+        return novo;
+    }
+
+    // ===== 11. NUVEM =====
+    // Os dados ficam sempre salvos no aparelho primeiro. A nuvem recebe logo depois, quando tem internet.
+
+    const temNuvem = location.protocol.startsWith("http") && typeof firebaseConfig !== "undefined" && Boolean(firebaseConfig.apiKey);
+    let login = null;         // a parte do Firebase que cuida do login
+    let banco = null;         // a parte do Firebase que guarda os dados
+    let lugarNaNuvem = null;  // o documento desta conta no banco
+    let pararDeOuvir = null;
+    let sincronizando = false;
+    let sincronizarDeNovo = false;
+    let relogioDoEnvio = null;
+
+    function mostrarEstado(texto, problema) {
+        pegar("estadoNuvem").textContent = texto;
+        pegar("estadoNuvem").className = (problema ? "atrasada" : "apagado") + " estado";
+    }
+
+    function mostrarEntrada(aviso) {
+        document.body.classList.add("na-entrada");
+        pegar("avisoEntrada").textContent = aviso || "";
+    }
+
+    // Mostra o app e ajusta os textos e botões da conta.
+    function mostrarApp() {
+        document.body.classList.remove("na-entrada");
+        pegar("estadoNuvem").hidden = !conta;
+        pegar("sair").hidden = !conta;
+        pegar("entrarDepois").hidden = !temNuvem || conta !== null;
+        pegar("textoConta").textContent = conta
+            ? "Conta: " + conta.email + ". Suas metas ficam na sua conta e neste aparelho."
+            : "Tudo fica salvo só neste aparelho. Guarde uma cópia de vez em quando, ou use a cópia para levar os dados a outro aparelho.";
+        mostrar();
+    }
+
+    // Espera um instante antes de mandar, para juntar vários cliques num envio só.
+    function enviarLogo() {
+        mostrarEstado("Salvando...");
+        clearTimeout(relogioDoEnvio);
+        relogioDoEnvio = setTimeout(sincronizar, 800);
+    }
+
+    function lerDaNuvem(foto) { return foto.exists() ? JSON.parse(foto.data().dados) : null; }
+
+    async function sincronizar() {
+        if (!conta || !lugarNaNuvem) {
+            if (conta) mostrarEstado(iguais(dados, base) ? "Conectando..." : "Salvo neste aparelho. Vai para a nuvem quando conectar.");
+            return;
+        }
+        if (sincronizando) { sincronizarDeNovo = true; return; }
+        clearTimeout(relogioDoEnvio);
+        if (!navigator.onLine) { mostrarEstado("Sem internet. Salvo neste aparelho, vai para a nuvem quando ela voltar."); return; }
+        sincronizando = true;
+        sincronizarDeNovo = false;
+        const uid = conta.uid;
+        try {
+            const daqui = copiar(dados);
+            // A transação lê e grava de uma vez. Se outro aparelho gravar no meio, ela começa de novo.
+            const junto = await FB.runTransaction(banco, async function(transacao) {
+                const daNuvem = lerDaNuvem(await transacao.get(lugarNaNuvem));
+                if (daNuvem && daNuvem.versao > dados.versao) throw { code: "versao-antiga" };
+                const resultado = daNuvem ? juntar(base, daqui, daNuvem) : daqui;
+                if (!iguais(resultado, daNuvem)) {
+                    transacao.set(lugarNaNuvem, { dados: JSON.stringify(resultado), atualizadoEm: FB.serverTimestamp() });
+                }
+                return resultado;
+            });
+            if (!conta || conta.uid !== uid) return; // saiu da conta enquanto enviava
+            const final = juntar(daqui, dados, junto); // inclui o que foi marcado durante o envio
+            const mudou = !iguais(final, dados);
+            base = junto;
+            if (mudou) aplicar(dados, final);
+            guardarNoAparelho();
+            if (mudou) mostrar();
+            if (iguais(dados, base)) mostrarEstado("✓ Salvo na nuvem");
+            else sincronizarDeNovo = true;
+        } catch (erro) {
+            console.error(erro);
+            if (!conta || conta.uid !== uid) return;
+            mostrarEstado(explicarErro(erro), true);
+            relogioDoEnvio = setTimeout(sincronizar, 30000); // tenta de novo sozinho
+        } finally {
+            sincronizando = false;
+            if (sincronizarDeNovo && conta) enviarLogo();
+        }
+    }
+
+    function explicarErro(erro) {
+        const codigo = String(erro.code || "").replace("auth/", "");
+        const textos = {
+            "permission-denied": "O banco não deixou salvar. Confira se as regras foram publicadas no Firebase. Aqui no aparelho está salvo.",
+            "not-found": "O banco de dados ainda não foi criado no Firebase. Aqui no aparelho está salvo.",
+            "invalid-argument": "Os dados não couberam na nuvem. Aqui no aparelho está salvo.",
+            "resource-exhausted": "O limite grátis de hoje acabou. Aqui no aparelho está salvo, e amanhã vai para a nuvem.",
+            "versao-antiga": "Este aparelho está com uma versão antiga do app. Feche e abra de novo, com internet.",
+            "unauthorized-domain": "Este endereço ainda não foi autorizado no Firebase. Autorize " + location.hostname + ".",
+            "operation-not-allowed": "O login com Google ainda não foi ligado no Firebase.",
+            "configuration-not-found": "O login com Google ainda não foi ligado no Firebase.",
+            "popup-blocked": "O navegador bloqueou a janela do Google. Permita e tente de novo.",
+            "popup-closed-by-user": "A janela do Google foi fechada antes de terminar.",
+            "cancelled-popup-request": "",
+            "network-request-failed": "Sem internet. Tente de novo quando ela voltar."
+        };
+        if (codigo in textos) return textos[codigo];
+        return "Não consegui falar com a nuvem agora" + (codigo ? " (" + codigo + ")" : "") + ". Aqui no aparelho está salvo.";
+    }
+
+    // Carrega o Firebase. Se estiver sem internet e sem cópia guardada, tenta quando ela voltar.
+    function carregarFirebase() {
+        const pedaco = criar("script");
+        pedaco.src = "firebase.js";
+        pedaco.onload = ligarNuvem;
+        pedaco.onerror = function() {
+            if (!conta) mostrarSemNuvem("Não consegui carregar o login. Confira a internet e se o arquivo firebase.js foi publicado.");
+            window.addEventListener("online", carregarFirebase, { once: true });
+        };
+        document.head.append(pedaco);
+    }
+    function mostrarSemNuvem(aviso) { if (document.body.classList.contains("na-entrada")) mostrarEntrada(aviso); }
+
+    function ligarNuvem() {
+        const app = FB.initializeApp(firebaseConfig);
+        login = FB.getAuth(app);
+        login.languageCode = "pt-BR";
+        banco = FB.getFirestore(app);
+        FB.onAuthStateChanged(login, usuario => usuario ? entrou(usuario) : ninguemEntrou());
+    }
+
+    async function pedirLogin() {
+        if (!login) { mostrarEntrada("Ainda carregando o login. Tente de novo em alguns segundos."); return; }
+        mostrarEntrada("Abrindo o Google...");
+        const google = new FB.GoogleAuthProvider();
+        google.setCustomParameters({ prompt: "select_account" }); // deixa escolher a conta
+        try { await FB.signInWithPopup(login, google); }
+        catch (erro) { console.error(erro); mostrarEntrada(explicarErro(erro)); }
+    }
+
+    function temAlgoFeito(d) {
+        return d.metas.length > 0 || d.tarefas.length !== 1 || d.tarefas.some(t => t.feitos.length > 0) || Object.keys(d.resumos).length > 0
+            || !iguais(d.projetos, atualizarDados(dadosIniciais()).projetos);
+    }
+
+    async function entrou(usuario) {
+        const nova = { uid: usuario.uid, email: usuario.email };
+        const lugar = FB.doc(banco, "usuarios", nova.uid);
+        const daqui = ler(chaveDaConta(nova.uid));
+        if (daqui) {
+            if (!conta || conta.uid !== nova.uid) abrirDoAparelho(nova, daqui);
+        } else {
+            // Primeira vez desta conta neste aparelho: busca o que já existe na nuvem.
+            mostrarEntrada("Buscando as suas metas...");
+            let daNuvem;
+            try { daNuvem = lerDaNuvem(await FB.getDoc(lugar)); }
+            catch (erro) {
+                console.error(erro);
+                mostrarEntrada(explicarErro(erro).replace(" Aqui no aparelho está salvo.", "") + " Toque em Entrar para tentar de novo.");
+                return;
+            }
+            if (!login.currentUser || login.currentUser.uid !== nova.uid) return;
+            comecarConta(nova, daNuvem);
+        }
+        localStorage.removeItem("metas2027-sem-conta");
+        guardar("metas2027-ultima-conta", conta);
+        guardarNoAparelho();
+        mostrarApp();
+        lugarNaNuvem = lugar;
+        if (pararDeOuvir) pararDeOuvir();
+        // Avisa na hora quando outro aparelho muda alguma coisa.
+        pararDeOuvir = FB.onSnapshot(lugar, function(foto) {
+            if (!iguais(lerDaNuvem(foto), base)) sincronizar();
+        }, erro => { console.error(erro); mostrarEstado(explicarErro(erro), true); });
+        sincronizar();
+    }
+
+    function abrirDoAparelho(quem, guardado) {
+        conta = quem;
+        dados = atualizarDados(guardado.dados);
+        base = guardado.base;
+    }
+
+    function comecarConta(quem, daNuvem) {
+        const jaPerguntou = ler("metas2027-levado") || [];
+        const local = ler("metas2027");
+        let levar = false;
+        if (local && !jaPerguntou.includes(quem.uid) && temAlgoFeito(atualizarDados(local))) {
+            levar = confirm("Este aparelho já tem metas salvas sem conta. Levar para a conta " + quem.email + "?\n\nO que está aqui no aparelho não é apagado.");
+            guardar("metas2027-levado", jaPerguntou.concat(quem.uid));
+        }
+        conta = quem;
+        base = daNuvem || {};
+        if (levar && daNuvem) {
+            // Junta sem levar o que foi apagado aqui, para não apagar nada da conta.
+            for (const lista of ["projetos", "metas", "tarefas"]) local[lista] = local[lista].filter(item => !item.apagado);
+            dados = juntar({}, atualizarDados(copiar(daNuvem)), local);
+        } else dados = atualizarDados(copiar(daNuvem) || (levar ? local : dadosIniciais()));
+    }
+
+    function ninguemEntrou() {
+        if (pararDeOuvir) pararDeOuvir();
+        pararDeOuvir = null;
+        lugarNaNuvem = null;
+        clearTimeout(relogioDoEnvio);
+        const tinhaConta = conta !== null;
+        conta = null;
+        base = {};
+        localStorage.removeItem("metas2027-ultima-conta");
+        if (tinhaConta) {
+            for (const janela of document.querySelectorAll("dialog[open]")) janela.close();
+            location.hash = "";
+            dados = atualizarDados(ler("metas2027") || dadosIniciais());
+        }
+        if (localStorage.getItem("metas2027-sem-conta")) mostrarApp();
+        else mostrarEntrada();
+    }
+
+    pegar("entrarGoogle").addEventListener("click", function() {
+        // Se o login já deu certo e só faltou buscar os dados, tenta buscar de novo.
+        if (login && login.currentUser) entrou(login.currentUser);
+        else pedirLogin();
+    });
+    pegar("entrarDepois").addEventListener("click", pedirLogin);
+    pegar("semConta").addEventListener("click", function() {
+        localStorage.setItem("metas2027-sem-conta", "sim");
+        if (login && login.currentUser) FB.signOut(login);
+        mostrarApp();
+    });
+    pegar("sair").addEventListener("click", async function() {
+        if (!login) { alert("Para sair da conta, conecte na internet primeiro."); return; }
+        await sincronizar();
+        while (sincronizando) await new Promise(pronto => setTimeout(pronto, 100)); // já estava enviando: espera acabar
+        const tudoNaNuvem = iguais(dados, base);
+        if (!confirm(tudoNaNuvem ? "Sair da conta neste aparelho? Suas metas continuam na nuvem."
+            : "Ainda falta mandar mudanças para a nuvem. Se sair agora, elas ficam guardadas neste aparelho até você entrar de novo. Sair?")) return;
+        // Com tudo na nuvem, não deixa os dados da conta neste aparelho.
+        if (tudoNaNuvem) localStorage.removeItem(chaveDaConta(conta.uid));
+        FB.signOut(login);
+    });
+    window.addEventListener("online", sincronizar);
+    window.addEventListener("offline", sincronizar);
+
+    // ===== 12. INSTALAR E COMEÇAR =====
+    // O sw.js guarda o app no aparelho, para abrir sem internet. Só funciona pelo endereço da internet.
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        navigator.serviceWorker.register("sw.js").catch(erro => console.error(erro));
+    }
+    let convite = null; // o navegador avisa quando dá para instalar
+    window.addEventListener("beforeinstallprompt", function(evento) {
+        evento.preventDefault();
+        convite = evento;
+        pegar("instalar").hidden = false;
+    });
+    pegar("instalar").addEventListener("click", function() {
+        pegar("instalar").hidden = true;
+        convite.prompt();
+    });
+
+    if (!temNuvem) {
+        guardarNoAparelho();
+        mostrarApp();
+    } else {
+        const ultima = ler("metas2027-ultima-conta");
+        const guardado = ultima && ler(chaveDaConta(ultima.uid));
+        if (guardado) {
+            // Abre na hora com o que está no aparelho, e a nuvem confere em seguida.
+            abrirDoAparelho(ultima, guardado);
+            mostrarApp();
+            sincronizar();
+        } else if (localStorage.getItem("metas2027-sem-conta")) mostrarApp();
+        else mostrarEntrada("Carregando...");
+        carregarFirebase();
+    }
+</script>
+</body>
+</html>
