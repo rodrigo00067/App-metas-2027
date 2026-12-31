@@ -283,6 +283,14 @@
 </section>
 
 <section class="some-no-foco">
+    <div class="cabecalho">
+        <h2>Metas a longo prazo</h2>
+        <button id="botaoLongo">Novo projeto</button>
+    </div>
+    <div id="listaLongos"></div>
+</section>
+
+<section class="some-no-foco">
     <p id="textoConta" class="apagado"></p>
     <div class="opcoes" style="margin-top: 8px">
         <button id="entrarDepois" style="padding: 4px 16px" hidden>Entrar com Google</button>
@@ -349,7 +357,7 @@
         <div id="semanaPagina" class="cartao compacta"></div>
     </section>
     <section>
-        <div class="cabecalho"><h2>Metas mensais</h2></div>
+        <div class="cabecalho"><h2 id="tituloEtapasPagina"></h2></div>
         <div id="mesesPagina" class="cartao"></div>
     </section>
     <section>
@@ -376,7 +384,7 @@
     <div id="barraProjeto"></div>
     <h3>Diárias e dias fixos</h3>
     <div id="diariasProjeto"></div>
-    <h3>Metas de cada mês</h3>
+    <h3 id="tituloEtapasProjeto"></h3>
     <div id="mesesProjeto"></div>
     <div class="botoes">
         <button id="abrirPagina">Abrir página</button>
@@ -391,7 +399,7 @@
     <form id="formProjeto">
         <h2 id="tituloFormProjeto"></h2>
         <label class="campo">Nome <input name="nome" required maxlength="40" autofocus></label>
-        <label class="campo">Prazo final <input name="fim" type="date" required min="2027-01-01" max="2027-12-31"></label>
+        <label class="campo"><span id="rotuloPrazo"></span> <input name="fim" type="date" required min="2027-01-01" max="2027-12-31"></label>
         <div class="campo">Ícone <div id="opcoesIcone" class="opcoes"></div></div>
         <div class="campo">Cor <div id="opcoesCor" class="opcoes"></div></div>
         <div class="botoes">
@@ -415,7 +423,7 @@
         <label class="campo">Data inicial <input name="inicio" type="date" required></label>
         <label id="campoTodosMeses" style="display: flex; align-items: center; gap: 10px; min-height: 44px">
             <input name="todosMeses" type="checkbox" style="width: 18px; height: 18px; accent-color: var(--feito)">
-            Repetir a meta nos meses seguintes até o prazo
+            <span id="textoRepetirMeta"></span>
         </label>
         <div class="cabecalho" style="margin: 20px 0 4px">
             <strong>Tarefas</strong>
@@ -523,14 +531,32 @@
         return d.toISOString().slice(0, 10);
     }
     function diaDaSemana(data) { return new Date(data + "T00:00:00Z").getUTCDay(); } // 0 é domingo
-    function diaMes(data) { return data.slice(8) + "/" + data.slice(5, 7); }
+    // De 2028 em diante o ano aparece junto, por causa das metas a longo prazo.
+    function diaMes(data) { return data.slice(8) + "/" + data.slice(5, 7) + (data >= "2028" ? "/" + data.slice(0, 4) : ""); }
+    function dataCompleta(data) { return data.split("-").reverse().join("/"); }
     // Um mês é guardado como "2027-01"
     function mesDe(data) { return data.slice(0, 7); }
-    // Em que mês da barra uma data conta. O que é de antes de 2027 entra em janeiro,
-    // para a barra já andar com o que você começou em dezembro de 2026.
-    function mesDaConta(data) { return data < "2027-01-01" ? "2027-01" : mesDe(data); }
-    function nomeDoMes(mes) { return MESES[Number(mes.slice(5)) - 1]; }
-    function ultimoDia(mes) { return new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0)).toISOString().slice(0, 10); }
+
+    // ----- ETAPAS -----
+    // Cada projeto é dividido em etapas. Nos projetos do ano, a etapa é um mês ("2027-01").
+    // Nos de longo prazo, a etapa é um semestre ("2027-S1" vai de janeiro a junho).
+    // O que é de antes de 2027 conta na primeira etapa, para a barra já andar com o que começou em dezembro de 2026.
+    function etapaDa(projeto, data) {
+        if (data < "2027-01-01") data = "2027-01-01";
+        if (!projeto.longo) return mesDe(data);
+        return data.slice(0, 4) + (data.slice(5, 7) <= "06" ? "-S1" : "-S2");
+    }
+    function etapaAtual(projeto) { return etapaDa(projeto, hoje()); } // muda sozinha quando vira o mês ou o semestre
+    function ehSemestre(etapa) { return etapa.includes("S"); }
+    function nomeDaEtapa(etapa) {
+        if (ehSemestre(etapa)) return etapa.slice(6) + "º semestre de " + etapa.slice(0, 4);
+        return MESES[Number(etapa.slice(5)) - 1];
+    }
+    function inicioDaEtapa(etapa) { return etapa.replace("S1", "01").replace("S2", "07") + "-01"; }
+    function fimDaEtapa(etapa) {
+        const ultimoMes = etapa.replace("S1", "06").replace("S2", "12");
+        return new Date(Date.UTC(Number(ultimoMes.slice(0, 4)), Number(ultimoMes.slice(5)), 0)).toISOString().slice(0, 10);
+    }
     function porcento(valor) {
         const casas = valor > 0 && valor < 0.1 ? 1 : 0;
         return (valor * 100).toFixed(casas).replace(".", ",") + "%";
@@ -568,6 +594,7 @@
         d.metas = d.metas || [];
         for (const projeto of d.projetos) {
             projeto.descricao = projeto.descricao || "";
+            projeto.longo = Boolean(projeto.longo); // true nos projetos de longo prazo
             for (const lista of ["pausas", "diasRuins", "atalhos", "obstaculos", "diario"]) projeto[lista] = projeto[lista] || [];
             projeto.recompensas = projeto.recompensas || {};
             projeto.pausas.forEach((pausa, numero) => { pausa.id = pausa.id || pausa.inicio + "-" + numero; });
@@ -588,7 +615,7 @@
             tarefa.postergavel = tarefa.postergavel !== false;
             tarefa.criadaEm = tarefa.criadaEm || "";
         }
-        d.versao = 3;
+        d.versao = 4;
         return d;
     }
 
@@ -597,7 +624,7 @@
 
     const salvo = ler("metas2027");
     // Antes de atualizar, guarda uma cópia de como estava.
-    if (salvo && salvo.versao !== 3) localStorage.setItem("metas2027-versao2", JSON.stringify(salvo));
+    if (salvo && !(salvo.versao >= 3)) localStorage.setItem("metas2027-versao2", JSON.stringify(salvo));
     let dados = atualizarDados(salvo || dadosIniciais());
 
     // Quem entrou com o Google: { uid, email }. Sem login, fica null.
@@ -620,6 +647,8 @@
 
     // Apagados ficam guardados com apagado: true, para os resumos antigos não perderem o que foi feito.
     function projetosAtivos() { return dados.projetos.filter(p => !p.apagado); }
+    function projetosDoAno() { return projetosAtivos().filter(p => !p.longo); }
+    function projetosLongos() { return projetosAtivos().filter(p => p.longo); }
     function tarefasDe(projeto) { return dados.tarefas.filter(t => !t.apagado && t.projeto === projeto.id); }
     function tarefasAtivas() { return dados.tarefas.filter(t => !t.apagado); }
     function projetoDa(tarefa) { return dados.projetos.find(p => p.id === tarefa.projeto); } // serve para meta também
@@ -701,12 +730,31 @@
         return lista;
     }
 
+    // As datas da tarefa que caem numa etapa. Separa todas de uma vez e guarda, para o app não ficar lento
+    // em projetos de muitos anos.
+    function datasNaEtapa(tarefa, etapa) {
+        const projeto = projetoDa(tarefa);
+        if (!repete(tarefa)) return etapaDa(projeto, tarefa.data) === etapa ? [tarefa.data] : [];
+        const chave = "etapas" + tarefa.id + hoje();
+        if (!datasGuardadas.has(chave)) {
+            const separadas = {};
+            for (const dia of datasDa(tarefa)) {
+                const nome = etapaDa(projeto, dia);
+                separadas[nome] = separadas[nome] || [];
+                separadas[nome].push(dia);
+            }
+            datasGuardadas.set(chave, separadas);
+        }
+        return datasGuardadas.get(chave)[etapa] || [];
+    }
+
     function estaFeita(tarefa, dia) {
         return repete(tarefa) ? tarefa.feitos.includes(dia) : tarefa.feitos.length > 0;
     }
 
     // ----- REGRA DO PROGRESSO -----
     // Cada mês vale uma fatia igual do projeto: 100% dividido por 12 (ou até o mês do prazo).
+    // Nos projetos de longo prazo é igual, só que cada fatia é um semestre.
     // Dentro do mês, uma parte vem das diárias (tudo que repete) e o resto vem das metas.
     // Meta com tarefas enche pelas tarefas feitas sobre o total. Meta sem tarefas é marcada direto.
     // Meta de vários meses conta em cada mês pelas tarefas que caem nele.
@@ -714,13 +762,11 @@
     // Para mudar essa divisão, troque o número abaixo. 0.5 é metade para cada.
     const PESO_DIARIAS = 0.5;
 
-    function mesesDo(projeto) {
-        const meses = [];
-        for (let numero = 1; numero <= 12; numero++) {
-            const mes = "2027-" + String(numero).padStart(2, "0");
-            if (mes <= mesDe(projeto.fim)) meses.push(mes);
-        }
-        return meses;
+    // Todas as etapas do projeto, de janeiro de 2027 até o prazo.
+    function etapasDo(projeto) {
+        const etapas = [];
+        for (let data = "2027-01-01"; data <= projeto.fim; data = somarDias(fimDaEtapa(etapas.at(-1)), 1)) etapas.push(etapaDa(projeto, data));
+        return etapas;
     }
 
     // Quanto de um período já passou, até ontem: 0 é nada, 1 é tudo.
@@ -731,9 +777,9 @@
         return diasEntre(inicio, referencia) / (diasEntre(inicio, fim) + 1);
     }
 
-    // Progresso de uma tarefa. Com "mes", olha só os dias daquele mês.
-    function progressoDaTarefa(tarefa, mes) {
-        const datas = datasDa(tarefa).filter(dia => !mes || mesDaConta(dia) === mes);
+    // Progresso de uma tarefa. Com "etapa", olha só os dias daquele mês ou semestre.
+    function progressoDaTarefa(tarefa, etapa) {
+        const datas = etapa ? datasNaEtapa(tarefa, etapa) : datasDa(tarefa);
         if (datas.length === 0) return null;
         const referencia = diaDeReferencia(projetoDa(tarefa));
         return {
@@ -742,15 +788,16 @@
         };
     }
 
-    function progressoDaMeta(meta, mes) {
+    function progressoDaMeta(meta, etapa) {
         const tarefas = tarefasDaMeta(meta);
-        if (tarefas.length > 0) return media(tarefas.map(t => progressoDaTarefa(t, mes)));
+        if (tarefas.length > 0) return media(tarefas.map(t => progressoDaTarefa(t, etapa)));
         let inicio = meta.inicio;
         let fim = meta.alvo;
-        if (mes) {
-            if (mes < mesDaConta(inicio) || mes > mesDaConta(fim)) return null;
-            if (mes > "2027-01" && inicio < mes + "-01") inicio = mes + "-01";
-            if (fim > ultimoDia(mes)) fim = ultimoDia(mes);
+        if (etapa) {
+            const projeto = projetoDa(meta);
+            if (etapa < etapaDa(projeto, inicio) || etapa > etapaDa(projeto, fim)) return null;
+            if (inicioDaEtapa(etapa) > "2027-01-01" && inicio < inicioDaEtapa(etapa)) inicio = inicioDaEtapa(etapa);
+            if (fim > fimDaEtapa(etapa)) fim = fimDaEtapa(etapa);
         }
         return { real: meta.feitaEm ? 1 : 0, deveria: parteQuePassou(inicio, fim, diaDeReferencia(projetoDa(meta))) };
     }
@@ -760,33 +807,33 @@
         return progresso !== null && progresso.real > 0.9999;
     }
 
-    // Os meses em que a meta aparece: do início ao alvo, mais os meses das tarefas dela.
-    function metaNoMes(meta, mes) {
-        return (mes >= mesDaConta(meta.inicio) && mes <= mesDaConta(meta.alvo))
-            || tarefasDaMeta(meta).some(t => datasDa(t).some(dia => mesDaConta(dia) === mes));
+    // As etapas em que a meta aparece: do início ao alvo, mais as etapas das tarefas dela.
+    function metaNaEtapa(meta, etapa) {
+        const projeto = projetoDa(meta);
+        return (etapa >= etapaDa(projeto, meta.inicio) && etapa <= etapaDa(projeto, meta.alvo))
+            || tarefasDaMeta(meta).some(t => datasNaEtapa(t, etapa).length > 0);
     }
 
-    // Devolve quanto do mês está feito (real) e quanto deveria estar (deveria), de 0 a 1.
-    function progressoDoMes(projeto, mes) {
+    // Devolve quanto da etapa está feito (real) e quanto deveria estar (deveria), de 0 a 1.
+    function progressoDaEtapa(projeto, etapa) {
         const referencia = diaDeReferencia(projeto);
         let previstos = 0, feitos = 0, passados = 0;
-        const metas = metasDe(projeto).map(meta => progressoDaMeta(meta, mes));
+        const metas = metasDe(projeto).map(meta => progressoDaMeta(meta, etapa));
         for (const tarefa of tarefasDe(projeto)) {
             if (repete(tarefa)) {
-                for (const dia of datasDa(tarefa)) {
-                    if (mesDaConta(dia) !== mes) continue;
+                for (const dia of datasNaEtapa(tarefa, etapa)) {
                     previstos = previstos + 1;
                     if (estaFeita(tarefa, dia)) feitos = feitos + 1;
                     if (dia < referencia) passados = passados + 1;
                 }
             } else if (!metaDa(tarefa)) {
-                metas.push(progressoDaTarefa(tarefa, mes));
+                metas.push(progressoDaTarefa(tarefa, etapa));
             }
         }
         const parteDiarias = previstos === 0 ? null : { real: feitos / previstos, deveria: passados / previstos };
         const parteMetas = media(metas);
-        if (!parteDiarias) return parteMetas;  // só tem metas: elas valem o mês inteiro
-        if (!parteMetas) return parteDiarias;  // só tem diárias: elas valem o mês inteiro
+        if (!parteDiarias) return parteMetas;  // só tem metas: elas valem a etapa inteira
+        if (!parteMetas) return parteDiarias;  // só tem diárias: elas valem a etapa inteira
         const juntar = (a, b) => PESO_DIARIAS * a + (1 - PESO_DIARIAS) * b;
         return { real: juntar(parteDiarias.real, parteMetas.real), deveria: juntar(parteDiarias.deveria, parteMetas.deveria) };
     }
@@ -806,11 +853,11 @@
     function progressoDoProjeto(projeto) {
         if (tarefasDe(projeto).length === 0 && metasDe(projeto).length === 0) return null;
         const partes = [];
-        for (const mes of mesesDo(projeto)) {
-            const parte = progressoDoMes(projeto, mes);
-            // Mês vazio que já passou sai da conta. Mês vazio que ainda vem conta como 0%.
+        for (const etapa of etapasDo(projeto)) {
+            const parte = progressoDaEtapa(projeto, etapa);
+            // Etapa vazia que já passou sai da conta. Etapa vazia que ainda vem conta como 0%.
             if (parte) partes.push(parte);
-            else if (mes >= mesDe(hoje())) partes.push({ real: 0, deveria: 0 });
+            else if (etapa >= etapaAtual(projeto)) partes.push({ real: 0, deveria: 0 });
         }
         return media(partes);
     }
@@ -875,10 +922,10 @@
         lugar.append(barra, marcadores);
     }
 
-    // As duas barras do topo: a do ano inteiro e, embaixo, a do mês atual.
-    function desenharAnoEMes(lugar, doAno, doMes) {
+    // As duas barras do topo: a do tempo todo e, embaixo, a da etapa atual.
+    function desenharDuasBarras(lugar, nomeDoTodo, doTodo, etapa, daEtapa) {
         lugar.innerHTML = "";
-        for (const [nome, progresso] of [["2027 inteiro", doAno], [nomeDoMes(mesParaAbrir()), doMes]]) {
+        for (const [nome, progresso] of [[nomeDoTodo, doTodo], [nomeDaEtapa(etapa), daEtapa]]) {
             const titulo = criar("div", "titulo-barra");
             titulo.append(criar("strong", "", nome), criar("span", progresso ? "" : "apagado", progresso
                 ? porcento(progresso.real) + " (esperado até hoje: " + porcento(progresso.deveria) + ")" : "Sem tarefas ainda"));
@@ -888,9 +935,9 @@
         }
     }
 
-    // O progresso no mês atual, que troca sozinho quando o mês vira. Vazio se o projeto não tem nada nele.
-    function progressoDoMesAtual(projeto) {
-        return mesesDo(projeto).includes(mesParaAbrir()) ? progressoDoMes(projeto, mesParaAbrir()) : null;
+    // O progresso no mês ou semestre atual. Vazio se o projeto não tem nada nele.
+    function progressoAtual(projeto) {
+        return etapasDo(projeto).includes(etapaAtual(projeto)) ? progressoDaEtapa(projeto, etapaAtual(projeto)) : null;
     }
 
     function marcar(tarefa, dia) {
@@ -1050,8 +1097,9 @@
     }
 
     function mostrarGeral() {
-        const projetos = projetosAtivos();
-        desenharAnoEMes(pegar("barraGeral"), media(projetos.map(progressoDoProjeto)), media(projetos.map(progressoDoMesAtual)));
+        const projetos = projetosDoAno(); // os de longo prazo têm a barra deles e não entram na do ano
+        desenharDuasBarras(pegar("barraGeral"), "2027 inteiro", media(projetos.map(progressoDoProjeto)),
+            etapaDa({ longo: false }, hoje()), media(projetos.map(progressoAtual)));
     }
 
     // O que é para hoje, mais o que foi adiantado e feito hoje.
@@ -1083,9 +1131,14 @@
     function textoSequencia(seguidos) { return "🔥 " + seguidos + (seguidos === 1 ? " dia seguido" : " dias seguidos"); }
 
     function mostrarProjetos() {
-        const lista = pegar("listaProjetos");
+        listarProjetos("listaProjetos", projetosDoAno(), "Crie seu primeiro projeto.");
+        listarProjetos("listaLongos", projetosLongos(), "Aqui entram os projetos que vão além de 2027. Cada um é dividido de 6 em 6 meses, até o prazo que você escolher.");
+    }
+
+    function listarProjetos(id, projetos, textoVazio) {
+        const lista = pegar(id);
         lista.innerHTML = "";
-        for (const projeto of projetosAtivos()) {
+        for (const projeto of projetos) {
             const linha = criar("button", "projeto");
             const nome = criar("span", "nome");
             const icone = criar("span", "icone", projeto.icone);
@@ -1095,9 +1148,9 @@
             if (seguidos !== null) {
                 textos.append(criar("span", "sequencia", textoSequencia(seguidos)));
             }
-            const doMes = progressoDoMesAtual(projeto);
-            if (doMes) {
-                textos.append(criar("span", "sequencia", nomeDoMes(mesParaAbrir()) + ": " + porcento(doMes.real)));
+            const daEtapa = progressoAtual(projeto);
+            if (daEtapa) {
+                textos.append(criar("span", "sequencia", nomeDaEtapa(etapaAtual(projeto)) + ": " + porcento(daEtapa.real)));
             }
             nome.append(icone, textos);
 
@@ -1121,7 +1174,7 @@
             caixa.append(linha, abrir);
             lista.append(caixa);
         }
-        if (projetosAtivos().length === 0) lista.append(criar("p", "apagado", "Crie seu primeiro projeto."));
+        if (projetos.length === 0) lista.append(criar("p", "apagado", textoVazio));
     }
 
     function mostrarAcompanhamento() {
@@ -1180,13 +1233,11 @@
 
     // ===== 5. RESUMO E PÁGINA DO PROJETO =====
     let projetoAberto = null;
-    let mesesAbertos = new Set();
-
-    function mesParaAbrir() { return mesDaConta(hoje()); }
+    let etapasAbertas = new Set();
 
     function abrirProjeto(projeto) {
         projetoAberto = projeto.id;
-        mesesAbertos = new Set([mesParaAbrir()]);
+        etapasAbertas = new Set([etapaAtual(projeto)]);
         mostrarJanelaProjeto();
         pegar("janelaProjeto").showModal();
     }
@@ -1198,11 +1249,12 @@
         pegar("prazoProjeto").textContent = numerosDo(projeto);
         desenharBarra(pegar("barraProjeto"), progressoDoProjeto(projeto));
         listarDiarias(projeto, pegar("diariasProjeto"));
-        listarMeses(projeto, pegar("mesesProjeto"));
+        pegar("tituloEtapasProjeto").textContent = projeto.longo ? "Metas de cada semestre" : "Metas de cada mês";
+        listarEtapas(projeto, pegar("mesesProjeto"));
     }
 
     // Estas servem tanto para o resumo quanto para a página do projeto.
-    function prazoDo(projeto) { return "Prazo: " + diaMes(projeto.fim) + "/" + projeto.fim.slice(0, 4); }
+    function prazoDo(projeto) { return "Prazo: " + dataCompleta(projeto.fim); }
 
     function numerosDo(projeto) {
         const progresso = progressoDoProjeto(projeto);
@@ -1254,37 +1306,37 @@
     // Um bloco que abre e fecha e lembra se estava aberto.
     function blocoQueAbre(chave, conteudoDoTitulo) {
         const bloco = criar("details");
-        bloco.open = mesesAbertos.has(chave);
-        bloco.addEventListener("toggle", () => bloco.open ? mesesAbertos.add(chave) : mesesAbertos.delete(chave));
+        bloco.open = etapasAbertas.has(chave);
+        bloco.addEventListener("toggle", () => bloco.open ? etapasAbertas.add(chave) : etapasAbertas.delete(chave));
         const titulo = criar("summary", "com-barra");
         titulo.append(...conteudoDoTitulo);
         bloco.append(titulo);
         return bloco;
     }
 
-    // Os meses com as metas dentro. Dá para marcar coisas de qualquer mês, até dos que ainda vêm.
-    function listarMeses(projeto, lugar) {
+    // Os meses (ou semestres) com as metas dentro. Dá para marcar coisas de qualquer um, até dos que ainda vêm.
+    function listarEtapas(projeto, lugar) {
         const metas = metasDe(projeto).slice().sort((a, b) => a.alvo < b.alvo ? -1 : 1);
         const soltas = tarefasDe(projeto).filter(t => !repete(t) && !metaDa(t)).sort(porData);
-        const meses = new Set(mesesDo(projeto).concat(soltas.map(t => mesDaConta(t.data)), metas.map(m => mesDaConta(m.inicio)), metas.map(m => mesDaConta(m.alvo))));
+        const etapas = new Set(etapasDo(projeto).concat(soltas.map(t => etapaDa(projeto, t.data)), metas.map(m => etapaDa(projeto, m.inicio)), metas.map(m => etapaDa(projeto, m.alvo))));
         lugar.innerHTML = "";
-        for (const mes of [...meses].sort()) {
-            const noAno = mesesDo(projeto).includes(mes);
-            const doMes = progressoDoMes(projeto, mes);
-            const nome = criar("strong", "rotulo", nomeDoMes(mes) + (mes.startsWith("2027") ? "" : " de " + mes.slice(0, 4)));
-            const bloco = blocoQueAbre(mes, [nome, ...(noAno && doMes ? miniBarra(doMes) : [criar("span", "apagado", noAno ? "vazio" : "fora da barra")])]);
-            for (const meta of metas.filter(m => metaNoMes(m, mes))) {
-                const dentro = blocoQueAbre(mes + meta.id, [rotuloDaMeta(meta), ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 })]);
+        for (const etapa of [...etapas].sort()) {
+            const noPrazo = etapasDo(projeto).includes(etapa);
+            const daEtapa = progressoDaEtapa(projeto, etapa);
+            const nome = criar("strong", "rotulo", nomeDaEtapa(etapa) + (etapa.startsWith("2027") || projeto.longo ? "" : " de " + etapa.slice(0, 4)));
+            const bloco = blocoQueAbre(etapa, [nome, ...(noPrazo && daEtapa ? miniBarra(daEtapa) : [criar("span", "apagado", noPrazo ? "vazio" : "fora da barra")])]);
+            for (const meta of metas.filter(m => metaNaEtapa(m, etapa))) {
+                const dentro = blocoQueAbre(etapa + meta.id, [rotuloDaMeta(meta), ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 })]);
                 dentro.append(...conteudoDaMeta(meta));
                 bloco.append(dentro);
             }
-            for (const tarefa of soltas.filter(t => mesDaConta(t.data) === mes)) {
+            for (const tarefa of soltas.filter(t => etapaDa(projeto, t.data) === etapa)) {
                 bloco.append(linhaTarefa(tarefa, tarefa.data, avisoDePrazo(tarefa), diasAtrasados(tarefa).length > 0));
             }
-            if (noAno) {
+            if (noPrazo) {
                 const acoes = criar("div", "acoes");
-                const botao = criar("button", "pequeno", "Nova meta em " + nomeDoMes(mes).toLowerCase());
-                botao.addEventListener("click", () => abrirFormMeta(null, projeto, mes));
+                const botao = criar("button", "pequeno", "Nova meta " + (projeto.longo ? "no " : "em ") + nomeDaEtapa(etapa).toLowerCase());
+                botao.addEventListener("click", () => abrirFormMeta(null, projeto, etapa));
                 acoes.append(botao);
                 bloco.append(acoes);
             }
@@ -1312,7 +1364,8 @@
         pegar("iconePagina").style.background = projeto.cor;
         pegar("nomePagina").textContent = projeto.nome;
         pegar("numerosPagina").textContent = prazoDo(projeto) + (seguidos === null ? "" : " · " + textoSequencia(seguidos));
-        desenharAnoEMes(pegar("barraPagina"), progressoDoProjeto(projeto), progressoDoMesAtual(projeto));
+        desenharDuasBarras(pegar("barraPagina"), projeto.longo ? "Até " + projeto.fim.slice(0, 4) : "2027 inteiro",
+            progressoDoProjeto(projeto), etapaAtual(projeto), progressoAtual(projeto));
 
         pegar("descricaoPagina").textContent = projeto.descricao || "Por que você quer isso? Escreva uma frase para lembrar.";
         pegar("descricaoPagina").classList.toggle("apagado", !projeto.descricao);
@@ -1321,7 +1374,8 @@
         mostrarHojeDoProjeto(projeto);
         mostrarMetasDoMes(projeto);
         mostrarSemanaDoProjeto(projeto);
-        listarMeses(projeto, pegar("mesesPagina"));
+        pegar("tituloEtapasPagina").textContent = projeto.longo ? "Metas por semestre" : "Metas mensais";
+        listarEtapas(projeto, pegar("mesesPagina"));
         mostrarObstaculos(projeto);
         mostrarDiario(projeto);
         mostrarRecompensas(projeto);
@@ -1359,10 +1413,10 @@
     }
 
     function mostrarMetasDoMes(projeto) {
-        const mes = mesParaAbrir(); // muda sozinho quando vira o mês
-        pegar("tituloMetasDoMes").textContent = "Metas de " + nomeDoMes(mes).toLowerCase();
+        const etapa = etapaAtual(projeto);
+        pegar("tituloMetasDoMes").textContent = "Metas " + (projeto.longo ? "do " : "de ") + nomeDaEtapa(etapa).toLowerCase();
         const cartoes = [];
-        for (const meta of metasDe(projeto).filter(m => metaNoMes(m, mes)).sort((a, b) => a.alvo < b.alvo ? -1 : 1)) {
+        for (const meta of metasDe(projeto).filter(m => metaNaEtapa(m, etapa)).sort((a, b) => a.alvo < b.alvo ? -1 : 1)) {
             const cartao = criar("div", "meta");
             const titulo = criar("div", "com-barra");
             titulo.append(rotuloDaMeta(meta), ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 }));
@@ -1433,7 +1487,7 @@
             // Fechada, mostra só a data. Clicar na data abre e fecha a anotação.
             // Se tiver mais de uma no mesmo dia, da segunda em diante aparece o número dela.
             const numero = projeto.diario.filter(n => n.data === nota.data).indexOf(nota) + 1;
-            const titulo = diaMes(nota.data) + "/" + nota.data.slice(0, 4) + (numero > 1 ? " (" + numero + "ª do dia)" : "");
+            const titulo = dataCompleta(nota.data) + (numero > 1 ? " (" + numero + "ª do dia)" : "");
             const bloco = blocoQueAbre("diario" + nota.id, [criar("span", "rotulo", titulo)]);
             const acoes = criar("div", "acoes");
             const editar = criar("button", "pequeno", "Editar");
@@ -1643,7 +1697,8 @@
 
     window.addEventListener("hashchange", function() {
         if (pegar("janelaProjeto").open) pegar("janelaProjeto").close();
-        mesesAbertos = new Set([mesParaAbrir()]);
+        const projeto = projetoDaPagina();
+        etapasAbertas = new Set(projeto ? [etapaAtual(projeto)] : []);
         mostrar();
         window.scrollTo(0, 0);
     });
@@ -1673,11 +1728,16 @@
     let projetoEditado = null;
     const formProjeto = pegar("formProjeto");
 
-    function abrirFormProjeto(projeto) {
+    let projetoLongo = false; // se o formulário aberto é de um projeto de longo prazo
+
+    function abrirFormProjeto(projeto, longo) {
         projetoEditado = projeto;
-        const novo = { nome: "", fim: "2027-12-31", icone: "🎯", cor: CORES[projetosAtivos().length % CORES.length] };
+        projetoLongo = projeto ? projeto.longo : Boolean(longo);
+        const novo = { nome: "", fim: projetoLongo ? "2030-12-31" : "2027-12-31", icone: "🎯", cor: CORES[projetosAtivos().length % CORES.length] };
         const base = projeto || novo;
-        pegar("tituloFormProjeto").textContent = projeto ? "Editar projeto" : "Novo projeto";
+        pegar("tituloFormProjeto").textContent = projeto ? "Editar projeto" : projetoLongo ? "Novo projeto de longo prazo" : "Novo projeto";
+        pegar("rotuloPrazo").textContent = projetoLongo ? "Prazo final (dividido de 6 em 6 meses até aqui)" : "Prazo final";
+        formProjeto.elements.fim.max = projetoLongo ? "2050-12-31" : "2027-12-31";
         pegar("apagarProjeto").hidden = !projeto;
         formProjeto.elements.nome.value = base.nome;
         formProjeto.elements.fim.value = base.fim;
@@ -1694,7 +1754,7 @@
         const nome = formProjeto.elements.nome.value.trim();
         if (!nome) return;
         const projeto = projetoEditado || {
-            id: novoId(), descricao: "", pausas: [], diasRuins: [], atalhos: [], obstaculos: [], diario: [], recompensas: {}
+            id: novoId(), longo: projetoLongo, descricao: "", pausas: [], diasRuins: [], atalhos: [], obstaculos: [], diario: [], recompensas: {}
         };
         projeto.nome = nome;
         projeto.fim = formProjeto.elements.fim.value;
@@ -1719,16 +1779,17 @@
     let projetoDaMeta = null;
     const formMeta = pegar("formMeta");
 
-    function abrirFormMeta(meta, projeto, mes) {
+    function abrirFormMeta(meta, projeto, etapa) {
         metaEditada = meta;
         projetoDaMeta = meta ? projetoDa(meta) : projeto;
         const campos = formMeta.elements;
-        const mesInicial = mes || mesParaAbrir();
+        const inicial = etapa || etapaAtual(projetoDaMeta);
+        const fim = fimDaEtapa(inicial) > projetoDaMeta.fim ? projetoDaMeta.fim : fimDaEtapa(inicial);
         campos.nome.value = meta ? meta.nome : "";
         campos.objetivo.value = meta ? meta.objetivo : "";
         campos.prioridade.value = meta ? meta.prioridade : "media";
-        campos.inicio.value = meta ? meta.inicio : mesInicial + "-01";
-        campos.alvo.value = meta ? meta.alvo : ultimoDia(mesInicial);
+        campos.inicio.value = meta ? meta.inicio : inicioDaEtapa(inicial);
+        campos.alvo.value = meta ? meta.alvo : fim;
         campos.todosMeses.checked = false;
         pegar("erroMeta").textContent = "";
         ajustarFormMeta();
@@ -1740,9 +1801,10 @@
         const campos = formMeta.elements;
         pegar("tituloFormMeta").textContent = metaEditada ? "Editar meta" : "Nova meta";
         pegar("apagarMeta").hidden = !metaEditada;
-        // Repetir só faz sentido para meta nova que cabe em um mês.
-        const umMesSo = mesDe(campos.inicio.value) === mesDe(campos.alvo.value);
-        pegar("campoTodosMeses").hidden = Boolean(metaEditada) || !umMesSo;
+        pegar("textoRepetirMeta").textContent = "Repetir a meta nos " + (projetoDaMeta.longo ? "semestres" : "meses") + " seguintes até o prazo";
+        // Repetir só faz sentido para meta nova que cabe em um mês ou semestre.
+        const umaEtapaSo = etapaDa(projetoDaMeta, campos.inicio.value) === etapaDa(projetoDaMeta, campos.alvo.value);
+        pegar("campoTodosMeses").hidden = Boolean(metaEditada) || !umaEtapaSo;
     }
     formMeta.elements.inicio.addEventListener("change", ajustarFormMeta);
     formMeta.elements.alvo.addEventListener("change", ajustarFormMeta);
@@ -1772,12 +1834,12 @@
         meta.inicio = campos.inicio.value;
         meta.alvo = campos.alvo.value;
         if (nova) dados.metas.push(meta);
-        // Cria uma meta igual, separada, em cada mês seguinte.
+        // Cria uma meta igual, separada, em cada mês ou semestre seguinte.
         if (nova && campos.todosMeses.checked && !pegar("campoTodosMeses").hidden) {
-            for (const mes of mesesDo(projetoDaMeta)) {
-                if (mes <= mesDe(meta.alvo)) continue;
-                const fim = ultimoDia(mes) > projetoDaMeta.fim ? projetoDaMeta.fim : ultimoDia(mes);
-                dados.metas.push({ ...meta, id: novoId(), inicio: mes + "-01", alvo: fim });
+            for (const etapa of etapasDo(projetoDaMeta)) {
+                if (etapa <= etapaDa(projetoDaMeta, meta.alvo)) continue;
+                const fim = fimDaEtapa(etapa) > projetoDaMeta.fim ? projetoDaMeta.fim : fimDaEtapa(etapa);
+                dados.metas.push({ ...meta, id: novoId(), inicio: inicioDaEtapa(etapa), alvo: fim });
             }
         }
         metaEditada = meta;
@@ -1854,14 +1916,20 @@
         pegar("apagarTarefa").hidden = !tarefa;
         pegar("campoTipo").hidden = Boolean(tarefa); // o tipo não muda depois de criada
         campos.projeto.innerHTML = "";
-        for (const projeto of projetosAtivos()) {
-            const opcao = criar("option", "", projeto.icone + " " + projeto.nome);
-            opcao.value = projeto.id;
-            campos.projeto.append(opcao);
+        for (const [titulo, projetos] of [["Projetos de 2027", projetosDoAno()], ["Longo prazo", projetosLongos()]]) {
+            if (projetos.length === 0) continue;
+            const grupo = criar("optgroup");
+            grupo.label = titulo;
+            for (const projeto of projetos) {
+                const opcao = criar("option", "", projeto.icone + " " + projeto.nome);
+                opcao.value = projeto.id;
+                grupo.append(opcao);
+            }
+            campos.projeto.append(grupo);
         }
         campos.nome.value = tarefa ? tarefa.nome : "";
         campos.detalhe.value = tarefa ? tarefa.detalhe : "";
-        campos.projeto.value = tarefa ? tarefa.projeto : idProjeto || projetosAtivos()[0].id;
+        campos.projeto.value = tarefa ? tarefa.projeto : idProjeto || projetosDoAno().concat(projetosLongos())[0].id;
         campos.prioridade.value = tarefa ? tarefa.prioridade : "media";
         campos.data.value = tarefa ? tarefa.data : hoje();
         campos.ate.value = tarefa ? tarefa.ate : "";
@@ -2019,7 +2087,8 @@
         this.setAttribute("aria-pressed", ligado);
     });
     pegar("botaoTarefa").addEventListener("click", () => abrirFormTarefa(null));
-    pegar("botaoProjeto").addEventListener("click", () => abrirFormProjeto(null));
+    pegar("botaoProjeto").addEventListener("click", () => abrirFormProjeto(null, false));
+    pegar("botaoLongo").addEventListener("click", () => abrirFormProjeto(null, true));
     pegar("botaoResumo").addEventListener("click", () => abrirResumo(segundaDa(hoje())));
     pegar("voltar").addEventListener("click", () => { location.hash = ""; });
     pegar("abrirPagina").addEventListener("click", () => { location.hash = "projeto/" + projetoAberto; });
