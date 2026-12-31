@@ -143,6 +143,10 @@
         color-scheme: dark;
     }
     .opcoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .meta-na-inicial:first-child { border-top: none; }
+    .meta-na-inicial .tarefa, .meta-na-inicial .acoes { margin-left: 16px; }
+    .lista-meses { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
+    #janelaMeses .opcoes button { padding: 4px 12px; }
     .lista-icones { max-height: 196px; overflow-y: auto; }
     .lista-icones button { font-size: 20px; }
     .opcoes button { min-width: 44px; padding: 4px; border: 3px solid transparent; }
@@ -164,6 +168,7 @@
     .aviso-pausa { background: var(--cartao); border: 2px solid var(--alerta); border-radius: 12px; padding: 12px 16px; margin-top: 16px; }
     .pequeno { min-height: 32px; padding: 4px 12px; font-size: 13px; }
     .etiqueta { display: inline-block; margin-left: 8px; padding: 0 6px; font-size: 11px; line-height: 16px; border: 1px solid currentColor; border-radius: 4px; vertical-align: middle; text-decoration: none; }
+    .etiqueta.super { background: var(--alerta); border-color: var(--alerta); color: var(--fundo); font-weight: bold; }
     .titulo-dia { font-size: 13px; font-weight: bold; color: var(--apagado); margin: 10px 0 2px; }
     .titulo-dia:first-child { margin-top: 0; }
     a { color: #8fc7ff; }
@@ -177,7 +182,7 @@
     .meta { border-top: 1px solid var(--linha); padding: 10px 0; }
     .meta:first-child { border-top: none; padding-top: 0; }
     .meta .tarefa { border-top: none; padding-left: 12px; }
-    .meta .nome-da-meta, details details .nome-da-meta, #tarefasDaMeta .nome-da-meta { display: none; } /* dentro da meta não precisa repetir o nome */
+    .meta .nome-da-meta, details details .nome-da-meta, #tarefasDaMeta .nome-da-meta, .meta-na-inicial .nome-da-meta { display: none; } /* dentro da meta não precisa repetir o nome */
     .meta .acoes { margin: 6px 0 0 12px; }
     details details { margin-left: 16px; }
     details details .tarefa, details details .acoes { margin-left: 16px; }
@@ -271,6 +276,14 @@
 
 <section class="some-no-foco">
     <div class="cabecalho">
+        <h2>Metas do mês <span id="contagemMetasDoMes" class="apagado"></span></h2>
+        <button id="mesesDasMetas"></button>
+    </div>
+    <div id="listaMetasDoMes" class="cartao"></div>
+</section>
+
+<section class="some-no-foco">
+    <div class="cabecalho">
         <h2>Projetos</h2>
         <button id="botaoProjeto">Novo projeto</button>
     </div>
@@ -278,8 +291,16 @@
 </section>
 
 <section class="some-no-foco">
-    <div class="cabecalho"><h2>Próximos 7 dias</h2></div>
+    <div class="cabecalho"><h2 id="tituloProximos"></h2></div>
     <div id="listaAcompanhamento" class="cartao compacta"></div>
+</section>
+
+<section class="some-no-foco">
+    <div class="cabecalho">
+        <h2>Todas as tarefas <span id="contagemTodas" class="apagado"></span></h2>
+        <button id="mesesDasTarefas"></button>
+    </div>
+    <div id="listaTodas" class="cartao compacta"></div>
 </section>
 
 <section class="some-no-foco">
@@ -412,6 +433,20 @@
     </div>
 </dialog>
 
+<!-- Pop-up para escolher os meses que aparecem na página inicial -->
+<dialog id="janelaMeses" aria-labelledby="tituloMeses">
+    <h2 id="tituloMeses"></h2>
+    <p class="apagado" style="margin: 8px 0">Marque um ou mais meses. Sem nenhum, a lista some da tela.</p>
+    <div class="opcoes">
+        <button id="soMesAtual">Só o mês atual</button>
+        <button id="anoTodo">O ano todo</button>
+        <button id="nenhumMes">Nenhum</button>
+    </div>
+    <label class="campo" id="campoAnoMeses">Ano <select id="anoMeses"></select></label>
+    <div id="opcoesMeses" class="opcoes lista-meses"></div>
+    <div class="botoes"><button class="principal" data-fechar>Pronto</button></div>
+</dialog>
+
 <!-- Formulário de projeto -->
 <dialog id="janelaFormProjeto" aria-labelledby="tituloFormProjeto">
     <form id="formProjeto">
@@ -440,7 +475,7 @@
         <label class="campo">Meta <input name="nome" required maxlength="80" autofocus></label>
         <label class="campo">Objetivo (opcional) <textarea name="objetivo" rows="2" maxlength="300"></textarea></label>
         <label class="campo">Prioridade
-            <select name="prioridade"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
+            <select name="prioridade"><option value="super">Super importante</option><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
         </label>
         <label class="campo">Para quando? <select name="periodo"></select></label>
         <div id="campoDatas">
@@ -474,7 +509,7 @@
         <label class="campo">Projeto <select name="projeto"></select></label>
         <label class="campo">Meta <select name="meta"></select></label>
         <label class="campo">Prioridade
-            <select name="prioridade"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
+            <select name="prioridade"><option value="super">Super importante</option><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
         </label>
         <label class="campo" id="campoTipo">Repete?
             <select name="tipo">
@@ -702,7 +737,7 @@
         };
     }
 
-    const VERSAO = 6; // muda quando o jeito de guardar os dados muda
+    const VERSAO = 7; // muda quando o jeito de guardar os dados muda
 
     // Completa o que foi salvo em versões antigas do app, sem perder nada.
     function atualizarDados(d) {
@@ -851,7 +886,7 @@
     function todosEmDiaRuim() { return projetosAtivos().length > 0 && projetosAtivos().every(emDiaRuim); }
 
     // Todas as datas em que a tarefa acontece. Dias de pausa saem da conta,
-    // e em dia ruim só ficam as de prioridade alta. O que já foi feito sempre conta.
+    // e em dia ruim só ficam as de prioridade alta e as super importantes. O que já foi feito sempre conta.
     let datasGuardadas = new Map(); // guarda o resultado para não refazer a conta toda hora
     function datasDa(tarefa) {
         if (!repete(tarefa)) return [tarefa.data];
@@ -868,7 +903,7 @@
         } else for (let dia = tarefa.data; dia <= fim; dia = somarDias(dia, 1)) {
             if (!tarefa.dias.includes(diaDaSemana(dia))) continue;
             if (tarefa.postergavel && estavaPausado(projeto, dia)) continue;
-            if (projeto.diasRuins.includes(dia) && tarefa.prioridade !== "alta") continue;
+            if (projeto.diasRuins.includes(dia) && !ehPrioritaria(tarefa)) continue;
             datas.add(dia);
         }
         const lista = [...datas].sort();
@@ -1115,7 +1150,10 @@
         salvar();
     }
 
-    function etiquetaPrioridade(item) { return criar("span", "etiqueta", item.prioridade === "alta" ? "Alta" : item.prioridade === "baixa" ? "Baixa" : "Média"); }
+    const PRIORIDADES = { super: "Super importante", alta: "Alta", media: "Média", baixa: "Baixa" };
+    function ehSuper(item) { return item.prioridade === "super"; }
+    function ehPrioritaria(item) { return item.prioridade === "alta" || ehSuper(item); } // as que ficam em dia ruim
+    function etiquetaPrioridade(item) { return criar("span", "etiqueta" + (ehSuper(item) ? " super" : ""), PRIORIDADES[item.prioridade] || "Média"); }
 
     // Barra pequena, sem os marcadores, com o número do lado.
     function miniBarra(progresso) {
@@ -1241,7 +1279,7 @@
 
     // As linhas do que ficou para trás em um projeto.
     function linhasAtrasadas(projeto) {
-        const mostra = item => !emDiaRuim(projeto) || item.prioridade === "alta"; // em dia ruim, só as de prioridade alta
+        const mostra = item => !emDiaRuim(projeto) || ehPrioritaria(item); // em dia ruim, só as de prioridade alta
         const itens = metasAtrasadas(projeto).filter(mostra).map(m => ({ data: m.alvo, linha: linhaMeta(m, "Meta atrasada, era para " + diaMes(m.alvo), true) }));
         for (const tarefa of tarefasDe(projeto).filter(mostra)) {
             const perdidos = diasAtrasados(tarefa);
@@ -1275,7 +1313,7 @@
         return tarefas.filter(function(t) {
             if (estaFeita(t, hoje())) return repete(t) || t.data === hoje() || t.feitos[0] === hoje();
             if (estaParada(t)) return false;
-            if (emDiaRuim(projetoDa(t)) && t.prioridade !== "alta") return false;
+            if (emDiaRuim(projetoDa(t)) && !ehPrioritaria(t)) return false;
             return datasDa(t).includes(hoje());
         });
     }
@@ -1351,31 +1389,49 @@
         if (projetos.length === 0) lista.append(criar("p", "apagado", textoVazio));
     }
 
+    // O que vem pela frente: as super importantes dos próximos 60 dias e, depois, tudo dos próximos 7.
+    const DIAS_SUPER = 60;
     function mostrarAcompanhamento() {
         const lista = pegar("listaAcompanhamento");
         lista.innerHTML = "";
+        const supers = [];
         const itens = [];
         const limite = somarDias(hoje(), 7);
+        const limiteSuper = somarDias(hoje(), DIAS_SUPER);
+        const quantoFalta = dia => dia === hoje() ? " · é hoje" : dia === somarDias(hoje(), 1) ? " · é amanhã" : " · faltam " + diasEntre(hoje(), dia) + " dias";
         for (const projeto of projetosAtivos()) {
             for (const meta of metasDe(projeto)) {
-                if (pausaDe(projeto)) continue;
-                if (tarefasDaMeta(meta).length === 0 && !meta.feitaEm && meta.alvo >= hoje() && meta.alvo <= limite) {
-                    itens.push({ data: meta.alvo, linha: linhaMeta(meta, "Meta até " + diaMes(meta.alvo)) });
-                }
+                if (pausaDe(projeto) || metaFeita(meta) || meta.alvo < hoje()) continue;
+                const aviso = "Meta até " + diaMes(meta.alvo) + (ehSuper(meta) ? quantoFalta(meta.alvo) : "");
+                const linha = () => tarefasDaMeta(meta).length === 0 ? linhaMeta(meta, aviso) : linhaMetaNaInicial(meta, "proximos", aviso);
+                if (ehSuper(meta) && meta.alvo <= limiteSuper) supers.push({ data: meta.alvo, linha: linha() });
+                else if (!ehSuper(meta) && meta.alvo <= limite) itens.push({ data: meta.alvo, linha: linha() });
             }
             for (const tarefa of tarefasDe(projeto)) {
                 if (estaParada(tarefa)) continue;
                 if (tarefa.dias.length === 7) continue; // a que é todo dia já aparece em "Hoje"
-                for (const dia of datasDa(tarefa)) {
-                    if (dia > hoje() && dia <= limite && !estaFeita(tarefa, dia)) {
-                        itens.push({ data: dia, linha: linhaTarefa(tarefa, dia, NOMES_DIAS[diaDaSemana(dia)] + ", " + diaMes(dia)) });
+                let dias = datasDa(tarefa).filter(dia => dia > hoje() && dia <= limiteSuper && !estaFeita(tarefa, dia));
+                if (ehSuper(tarefa)) {
+                    // A que repete na semana mostra só a próxima vez aqui, para não encher. As outras ficam nos 7 dias.
+                    const deCima = repeteNaSemana(tarefa) ? dias.slice(0, 1) : dias;
+                    for (const dia of deCima) {
+                        supers.push({ data: dia, linha: linhaTarefa(tarefa, dia, NOMES_DIAS[diaDaSemana(dia)] + ", " + diaMes(dia) + quantoFalta(dia)) });
                     }
+                    dias = dias.slice(deCima.length);
+                }
+                for (const dia of dias.filter(dia => dia <= limite)) {
+                    itens.push({ data: dia, linha: linhaTarefa(tarefa, dia, NOMES_DIAS[diaDaSemana(dia)] + ", " + diaMes(dia)) });
                 }
             }
         }
-        itens.sort(porData);
-        for (const item of itens) lista.append(item.linha);
-        if (itens.length === 0) lista.append(criar("p", "apagado", "Nada marcado para os próximos 7 dias."));
+        pegar("tituloProximos").textContent = supers.length ? "Próximos dias" : "Próximos 7 dias";
+        if (supers.length) {
+            lista.append(criar("p", "titulo-dia", "⭐ Super importantes, próximos " + DIAS_SUPER + " dias"));
+            for (const item of supers.sort(porData)) lista.append(item.linha);
+            lista.append(criar("p", "titulo-dia", "Próximos 7 dias"));
+        }
+        for (const item of itens.sort(porData)) lista.append(item.linha);
+        if (itens.length === 0) lista.append(criar("p", "apagado", supers.length ? "Mais nada para os próximos 7 dias." : "Nada marcado para os próximos 7 dias."));
     }
 
     function mostrarResumos() {
@@ -1397,8 +1453,10 @@
         datasGuardadas = new Map(); // os dados mudaram, então refaz as contas
         mostrarGeral();
         mostrarHoje();
+        mostrarMetasDoMesNaInicial();
         mostrarProjetos();
         mostrarAcompanhamento();
+        mostrarTodasAsTarefas();
         mostrarResumos();
         if (pegar("janelaProjeto").open) mostrarJanelaProjeto();
         mostrarPagina();
@@ -1456,6 +1514,7 @@
         if (diarias.children.length === 0) diarias.append(criar("p", "apagado", "Nenhuma ainda."));
     }
 
+    function textoDosDias(tarefa) { return tarefa.dias.length === 7 ? "Todo dia" : tarefa.dias.map(d => NOMES_DIAS[d]).join(", "); }
     function textoRepeticao(tarefa) {
         if (repeteNoMes(tarefa)) {
             const quando = tarefa.cadaMeses === 12 ? "Todo ano, " + tarefa.data.slice(8) + "/" + tarefa.data.slice(5, 7)
@@ -1463,8 +1522,7 @@
             const proxima = datasDa(tarefa).find(dia => dia >= hoje() && !estaFeita(tarefa, dia));
             return quando + (proxima ? " · próxima " + diaMes(proxima) : "") + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " vez feita" : " vezes feitas");
         }
-        const quando = tarefa.dias.length === 7 ? "Todo dia" : tarefa.dias.map(d => NOMES_DIAS[d]).join(", ");
-        return quando + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " dia feito" : " dias feitos");
+        return textoDosDias(tarefa) + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " dia feito" : " dias feitos");
     }
 
     function datasPerto(tarefa) {
@@ -1532,15 +1590,131 @@
         const metas = metasDe(projeto).filter(m => semestreDa(m.inicio) <= semestre && semestreDa(m.alvo) >= semestre);
         metas.sort((a, b) => a.inicio !== b.inicio ? (a.inicio < b.inicio ? -1 : 1) : a.alvo > b.alvo ? -1 : 1);
         return metas.map(function(meta) {
-            const rotulo = rotuloDaMeta(meta);
-            const exato = periodoExato(projeto, meta.inicio, meta.alvo);
-            rotulo.append(criar("span", "sequencia", exato ? nomeDaEtapa(exato).split(" de ")[0] : diaMes(meta.inicio) + " a " + diaMes(meta.alvo)));
-            const bloco = blocoQueAbre(semestre + meta.id, [rotulo, ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 })]);
+            const bloco = linhaMetaQueAbre(meta, semestre, nomeDoPeriodo(meta));
             bloco.classList.add("meta-do-projeto");
-            bloco.append(...conteudoDaMeta(meta));
             return bloco;
         });
     }
+    // O período da meta escrito, tipo "1º trimestre". Se as datas foram escolhidas na mão, mostra as datas.
+    function nomeDoPeriodo(meta) {
+        const exato = periodoExato(projetoDa(meta), meta.inicio, meta.alvo);
+        return exato ? nomeDaEtapa(exato).split(" de ")[0] : diaMes(meta.inicio) + " a " + diaMes(meta.alvo);
+    }
+    // Uma meta numa linha só, com a barrinha. Tocar abre as tarefas dela.
+    function linhaMetaQueAbre(meta, lugar, detalhe) {
+        const rotulo = rotuloDaMeta(meta);
+        rotulo.append(criar("span", "sequencia", detalhe));
+        const bloco = blocoQueAbre(lugar + meta.id, [rotulo, ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 })]);
+        bloco.append(...conteudoDaMeta(meta));
+        return bloco;
+    }
+    function linhaMetaNaInicial(meta, lugar, detalhe) {
+        const projeto = projetoDa(meta);
+        const bloco = linhaMetaQueAbre(meta, lugar, projeto.icone + " " + projeto.nome + " · " + detalhe);
+        bloco.classList.add("meta-na-inicial");
+        return bloco;
+    }
+
+    // ----- Escolha dos meses -----
+    // O que está marcado em cada lista: "atual" (acompanha o mês que estamos) ou uma lista tipo ["2027-01", "2027-03"].
+    // É guardado só neste aparelho, porque é um jeito de olhar a tela, não um dado das metas.
+    const mesesEscolhidos = { metas: "atual", tarefas: "atual", ...ler("metas2027-meses") };
+    function mesAtual() { return etapaDa({}, hoje()); } // antes de 2027, já mostra janeiro
+    function mesesDe(lista) { return mesesEscolhidos[lista] === "atual" ? [mesAtual()] : mesesEscolhidos[lista]; }
+    function textoDosMeses(lista) {
+        const meses = mesesDe(lista);
+        if (meses.length === 0) return "Escolher meses";
+        return (meses.length <= 2 ? meses.map(nomeDaEtapa).join(" e ") : meses.length + " meses") + " ▾";
+    }
+
+    let listaDosMeses = "metas"; // de qual lista é o pop-up aberto
+    function abrirMeses(lista) {
+        listaDosMeses = lista;
+        pegar("tituloMeses").textContent = lista === "metas" ? "Meses das metas" : "Meses das tarefas";
+        const ultimoAno = Math.max(2027, ...projetosAtivos().map(p => Number(p.fim.slice(0, 4))));
+        const anos = pegar("anoMeses");
+        anos.innerHTML = "";
+        for (let ano = 2027; ano <= ultimoAno; ano++) anos.append(criar("option", "", String(ano)));
+        const ano = (mesesDe(lista)[0] || mesAtual()).slice(0, 4);
+        anos.value = Number(ano) <= ultimoAno ? ano : "2027";
+        pegar("campoAnoMeses").hidden = ultimoAno === 2027;
+        mostrarOpcoesDeMeses();
+        pegar("janelaMeses").showModal();
+    }
+    function mesesDoAno() { return MESES.map((nome, numero) => pegar("anoMeses").value + "-" + String(numero + 1).padStart(2, "0")); }
+    function mostrarOpcoesDeMeses() {
+        const marcados = mesesDe(listaDosMeses);
+        const lugar = pegar("opcoesMeses");
+        lugar.innerHTML = "";
+        mesesDoAno().forEach(function(mes, numero) {
+            const botao = criar("button", "", MESES[numero]);
+            botao.setAttribute("aria-pressed", marcados.includes(mes));
+            botao.addEventListener("click", function() {
+                escolherMeses(marcados.includes(mes) ? marcados.filter(m => m !== mes) : marcados.concat(mes).sort());
+                lugar.children[numero].focus();
+            });
+            lugar.append(botao);
+        });
+    }
+    function escolherMeses(meses) {
+        mesesEscolhidos[listaDosMeses] = meses;
+        guardar("metas2027-meses", mesesEscolhidos);
+        mostrarOpcoesDeMeses();
+        mostrarMetasDoMesNaInicial();
+        mostrarTodasAsTarefas();
+    }
+
+    // Todas as tarefas dos meses marcados, separadas por mês.
+    // A que repete na semana aparece numa linha só, com quantas vezes já foi feita naquele mês.
+    function mostrarTodasAsTarefas() {
+        const lista = pegar("listaTodas");
+        const meses = mesesDe("tarefas");
+        pegar("mesesDasTarefas").textContent = textoDosMeses("tarefas");
+        lista.innerHTML = "";
+        lista.hidden = meses.length === 0;
+        let total = 0, feitas = 0;
+        for (const mes of meses) {
+            const repetidas = [];
+            const comData = [];
+            for (const tarefa of tarefasAtivas()) {
+                const projeto = projetoDa(tarefa);
+                // O que é de antes do projeto começar conta no primeiro mês dele, igual na barra.
+                const datas = datasDa(tarefa).filter(dia => etapaDa({ inicio: projeto.inicio }, dia) === mes);
+                if (datas.length === 0) continue;
+                if (repeteNaSemana(tarefa)) {
+                    const vezes = datas.filter(dia => estaFeita(tarefa, dia)).length;
+                    repetidas.push(linhaTarefa(tarefa, null, textoDosDias(tarefa) + " · " + vezes + " de " + datas.length + " no mês"));
+                } else for (const dia of datas) {
+                    total = total + 1;
+                    if (estaFeita(tarefa, dia)) feitas = feitas + 1;
+                    comData.push({ data: dia, linha: linhaTarefa(tarefa, dia, avisoDePrazo(tarefa, dia), diasAtrasados(tarefa).includes(dia)) });
+                }
+            }
+            if (meses.length > 1) lista.append(criar("p", "titulo-dia", nomeDaEtapa(mes)));
+            lista.append(...repetidas, ...comData.sort(porData).map(item => item.linha));
+            if (repetidas.length + comData.length === 0) lista.append(criar("p", "apagado", "Nenhuma tarefa em " + nomeDaEtapa(mes).toLowerCase() + "."));
+        }
+        pegar("contagemTodas").textContent = total ? feitas + " de " + total : "";
+    }
+
+    // As metas de todos os projetos e das metas a longo prazo que valem nos meses marcados:
+    // as do mês, e também as do trimestre, do semestre e do ano que passam por ele.
+    function mostrarMetasDoMesNaInicial() {
+        const meses = mesesDe("metas");
+        pegar("mesesDasMetas").textContent = textoDosMeses("metas");
+        const metas = projetosAtivos().flatMap(function(projeto) {
+            const mes = data => etapaDa({ inicio: projeto.inicio }, data);
+            return metasDe(projeto).filter(m => meses.some(escolhido => mes(m.inicio) <= escolhido && mes(m.alvo) >= escolhido));
+        });
+        const feitas = metas.filter(metaFeita);
+        // As que terminam antes vêm primeiro, e as concluídas ficam no fim.
+        metas.sort((a, b) => feitas.includes(a) - feitas.includes(b) || (a.alvo < b.alvo ? -1 : a.alvo > b.alvo ? 1 : 0));
+        pegar("contagemMetasDoMes").textContent = metas.length ? feitas.length + " de " + metas.length : "";
+        preencher("listaMetasDoMes", metas.map(m => linhaMetaNaInicial(m, "mes", nomeDoPeriodo(m))),
+            meses.length > 1 ? "Nenhuma meta nesses meses." : "Nenhuma meta para este mês. Crie uma dentro de um projeto.");
+        pegar("listaMetasDoMes").hidden = meses.length === 0;
+    }
+
     // Os projetos que têm algum mês neste semestre.
     function projetosNoSemestre(longo, semestre) {
         return projetosDentroDe(longo).filter(p => etapasDo(p).some(mes => etapaDa(longo, inicioDaEtapa(mes)) === semestre));
@@ -2453,6 +2627,12 @@
         this.textContent = ligado ? "Sair do foco" : "Foco";
         this.setAttribute("aria-pressed", ligado);
     });
+    pegar("mesesDasMetas").addEventListener("click", () => abrirMeses("metas"));
+    pegar("mesesDasTarefas").addEventListener("click", () => abrirMeses("tarefas"));
+    pegar("anoMeses").addEventListener("change", mostrarOpcoesDeMeses);
+    pegar("soMesAtual").addEventListener("click", function() { pegar("anoMeses").value = mesAtual().slice(0, 4); escolherMeses("atual"); });
+    pegar("nenhumMes").addEventListener("click", () => escolherMeses([]));
+    pegar("anoTodo").addEventListener("click", () => escolherMeses(mesesDoAno()));
     pegar("botaoTarefa").addEventListener("click", () => abrirFormTarefa(null));
     pegar("botaoProjeto").addEventListener("click", () => abrirFormProjeto(null, false));
     pegar("botaoLongo").addEventListener("click", () => abrirFormProjeto(null, true));
