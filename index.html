@@ -189,6 +189,7 @@
 
     .projeto-dentro { width: 100%; background: none; text-align: left; padding: 8px 0; border-top: 1px solid var(--linha); border-radius: 0; }
     details .projeto-dentro { margin-left: 16px; width: calc(100% - 16px); }
+    details .meta-do-projeto { margin-left: 40px; }
     #metasDoMes .projeto-dentro:first-child { border-top: none; }
 
     .item { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--linha); padding: 6px 0; }
@@ -1469,6 +1470,22 @@
         linha.addEventListener("click", () => irParaPagina(projeto));
         return linha;
     }
+    // As metas desse projeto que caem no semestre: a do semestre, as dos trimestres e as dos meses.
+    // A de um ano inteiro aparece nos dois semestres. As tarefas só aparecem ao abrir a meta.
+    function metasDoProjetoDentro(projeto, semestre) {
+        const semestreDa = data => etapaDa({ longo: true, inicio: projeto.inicio }, data);
+        const metas = metasDe(projeto).filter(m => semestreDa(m.inicio) <= semestre && semestreDa(m.alvo) >= semestre);
+        metas.sort((a, b) => a.inicio !== b.inicio ? (a.inicio < b.inicio ? -1 : 1) : a.alvo > b.alvo ? -1 : 1);
+        return metas.map(function(meta) {
+            const rotulo = rotuloDaMeta(meta);
+            const exato = periodoExato(projeto, meta.inicio, meta.alvo);
+            rotulo.append(criar("span", "sequencia", exato ? nomeDaEtapa(exato).split(" de ")[0] : diaMes(meta.inicio) + " a " + diaMes(meta.alvo)));
+            const bloco = blocoQueAbre(semestre + meta.id, [rotulo, ...miniBarra(progressoDaMeta(meta) || { real: 0, deveria: 0 })]);
+            bloco.classList.add("meta-do-projeto");
+            bloco.append(...conteudoDaMeta(meta));
+            return bloco;
+        });
+    }
     // Os projetos que têm algum mês neste semestre.
     function projetosNoSemestre(longo, semestre) {
         return projetosDentroDe(longo).filter(p => etapasDo(p).some(mes => etapaDa(longo, inicioDaEtapa(mes)) === semestre));
@@ -1495,7 +1512,9 @@
             const temAlgo = noPrazo.some(etapa => progressos.get(etapa));
             const bloco = blocoQueAbre(periodo, [criar("strong", "rotulo", nomeDaEtapa(periodo).split(" de ")[0]), // o ano já está em cima
                 ...(temAlgo ? miniBarra(progressoNasEtapas(projeto, noPrazo)) : [criar("span", "apagado", noPrazo.length ? "vazio" : "fora da barra")])]);
-            if (projeto.longo && tipoDoPeriodo(periodo) === "semestre") bloco.append(...projetosNoSemestre(projeto, periodo).map(p => linhaDoProjetoDentro(p, periodo)));
+            if (projeto.longo && tipoDoPeriodo(periodo) === "semestre") {
+                for (const p of projetosNoSemestre(projeto, periodo)) bloco.append(linhaDoProjetoDentro(p, periodo), ...metasDoProjetoDentro(p, periodo));
+            }
             bloco.append(...metas.filter(m => periodoDaMeta(m) === periodo).map(linhaQueAbreDaMeta));
             for (const tarefa of soltas.filter(t => etapaDa(projeto, t.data) === periodo)) {
                 bloco.append(linhaTarefa(tarefa, tarefa.data, avisoDePrazo(tarefa), diasAtrasados(tarefa).length > 0));
