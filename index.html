@@ -143,6 +143,8 @@
         color-scheme: dark;
     }
     .opcoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .lista-icones { max-height: 196px; overflow-y: auto; }
+    .lista-icones button { font-size: 20px; }
     .opcoes button { min-width: 44px; padding: 4px; border: 3px solid transparent; }
     .opcoes button[aria-pressed="true"] { border-color: white; }
     .botoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
@@ -398,7 +400,7 @@
     <h2 id="tituloProjeto"></h2>
     <p id="prazoProjeto" class="apagado" style="margin-bottom: 16px"></p>
     <div id="barraProjeto"></div>
-    <h3>Diárias e dias fixos</h3>
+    <h3>Tarefas que repetem</h3>
     <div id="diariasProjeto"></div>
     <h3 id="tituloEtapasProjeto"></h3>
     <div id="mesesProjeto"></div>
@@ -419,7 +421,8 @@
         <label class="campo"><span id="rotuloPrazo"></span> <input name="fim" type="date" required min="2027-01-01" max="2050-12-31"></label>
         <div class="campo" id="campoPartesDe">Faz parte de quais metas a longo prazo? <div id="opcoesPartesDe" class="opcoes"></div></div>
         <div class="campo" id="campoDentro">Projetos que fazem parte desta meta <div id="opcoesDentro" class="opcoes"></div></div>
-        <div class="campo">Ícone <div id="opcoesIcone" class="opcoes"></div></div>
+        <div class="campo">Ícone <div id="opcoesIcone" class="opcoes lista-icones"></div></div>
+        <label class="campo">Ou use outro emoji do seu teclado <input name="outroIcone" maxlength="20" placeholder="Cole ou digite um emoji" autocomplete="off"></label>
         <div class="campo">Cor <div id="opcoesCor" class="opcoes"></div></div>
         <p id="erroProjeto" class="atrasada" style="margin-top: 12px"></p>
         <div class="botoes">
@@ -473,15 +476,21 @@
         <label class="campo">Prioridade
             <select name="prioridade"><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select>
         </label>
-        <label class="campo" id="campoTipo">Tipo
+        <label class="campo" id="campoTipo">Repete?
             <select name="tipo">
-                <option value="data">Um dia específico</option>
-                <option value="dias">Repete (todo dia ou dias marcados)</option>
+                <option value="data">Não, é um dia só</option>
+                <option value="dias">Todo dia ou em dias da semana</option>
+                <option value="1">Todo mês</option>
+                <option value="2">De 2 em 2 meses</option>
+                <option value="3">De 3 em 3 meses</option>
+                <option value="6">De 6 em 6 meses</option>
+                <option value="12">Uma vez por ano</option>
             </select>
         </label>
         <div class="campo" id="campoDias">Dias da semana <div id="opcoesDias" class="opcoes"></div></div>
         <label class="campo"><span id="rotuloData"></span> <input name="data" type="date" required></label>
-        <label class="campo" id="campoAte">Até <input name="ate" type="date"></label>
+        <label class="campo" id="campoAte">Até (opcional) <input name="ate" type="date"></label>
+        <p id="proximasDatas" class="apagado" style="margin-top: 8px"></p>
         <label style="display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 12px">
             <input name="postergavel" type="checkbox" style="width: 18px; height: 18px; flex: none; accent-color: var(--feito)">
             Pode ser postergada se eu pausar o projeto
@@ -658,7 +667,16 @@
 
     const NOMES_DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-    const ICONES = ["📚", "🛒", "💪", "💻", "🥗", "💰", "✈️", "🎯", "🏠", "❤️", "🌍", "🎓", "💼"];
+    // Os emojis do formulário de projeto. Para pôr mais, é só escrever aqui, com um espaço entre eles.
+    const ICONES = [
+        "📚 📖 ✏️ 📝 🎓 🏫 🧠 💡 🔬 💻 📱 💼 📈 📊 📅 📌 ✅ 🏆 🎯 🚀",
+        "💰 💵 💳 🏦 🛒 🛍️ 🏪 📦 🏷️ 🚚",
+        "💪 🏋️ 🏃 🚴 🏊 ⚽ 🏀 🥊 🧘 🥗 🍎 💧 😴 🦷 💊 🩺 🚭",
+        "🏠 🔑 🛠️ 🧹 🛋️ 🍳 🌱 🐶 🐱 👶 👨‍👩‍👧 ❤️ 💍 🤝 🙏 ⛪",
+        "✈️ 🌍 🗺️ 🏖️ ⛰️ 🚗 🏍️ 🎸 🎹 🎤 🎧 🎨 📷 🎬 🎮 ♟️ 🎉",
+        "🗣️ 🇺🇸 🇬🇧 🇪🇸 🇫🇷 🇩🇪 🇮🇹 🇯🇵 🇰🇷 🇨🇳",
+        "⭐ 🔥 ⚡ 🌙 ☀️ 🌈 🎁 🔒 ⏰ 🧩"
+    ].join(" ").split(" ");
     const CORES = ["#5aa9ff", "#ff9f5a", "#ff7eb6", "#ffd95a", "#4fd1c5", "#ff7b7b"];
 
     // ===== 2. MEMÓRIA =====
@@ -674,7 +692,8 @@
                 { id: "saude", nome: "Vida saudável", icone: "💪", cor: CORES[2], fim: "2027-12-31" },
                 { id: "programar", nome: "Programação", icone: "💻", cor: CORES[3], fim: "2027-12-31" }
             ],
-            // dias: em que dias da semana repete (lista vazia = uma vez só). feitos: datas já marcadas.
+            // dias: em que dias da semana repete (lista vazia = não repete por semana).
+            // cadaMeses: de quantos em quantos meses repete (0 = não repete por mês). feitos: datas já marcadas.
             tarefas: [
                 { id: "anki", projeto: "ingles", nome: "Anki", detalhe: "Revisão do dia", data: comeco, dias: [0, 1, 2, 3, 4, 5, 6], feitos: antigos }
             ],
@@ -683,7 +702,7 @@
         };
     }
 
-    const VERSAO = 5; // muda quando o jeito de guardar os dados muda
+    const VERSAO = 6; // muda quando o jeito de guardar os dados muda
 
     // Completa o que foi salvo em versões antigas do app, sem perder nada.
     function atualizarDados(d) {
@@ -712,6 +731,7 @@
             tarefa.meta = tarefa.meta || null;
             tarefa.prioridade = tarefa.prioridade || (tarefa.id === "anki" ? "alta" : "media");
             tarefa.ate = tarefa.ate || "";
+            tarefa.cadaMeses = tarefa.cadaMeses || 0;
             tarefa.postergavel = tarefa.postergavel !== false;
             tarefa.criadaEm = tarefa.criadaEm || "";
         }
@@ -763,7 +783,22 @@
     function metaDa(tarefa) { return dados.metas.find(m => m.id === tarefa.meta && !m.apagado) || null; }
 
     // ===== 3. CONTAS =====
-    function repete(tarefa) { return tarefa.dias.length > 0; }
+    function repeteNaSemana(tarefa) { return tarefa.dias.length > 0; }  // todo dia ou em dias marcados
+    function repeteNoMes(tarefa) { return tarefa.cadaMeses > 0; }        // todo mês, de 3 em 3 meses...
+    function repete(tarefa) { return repeteNaSemana(tarefa) || repeteNoMes(tarefa); }
+
+    // A mesma data alguns meses depois. Dia 31 vira o último dia nos meses mais curtos.
+    function somarMeses(data, quantos) {
+        const total = Number(data.slice(0, 4)) * 12 + Number(data.slice(5, 7)) - 1 + quantos;
+        const mes = Math.floor(total / 12) + "-" + String(total % 12 + 1).padStart(2, "0");
+        const dia = mes + "-" + data.slice(8);
+        return dia < fimDaEtapa(mes) ? dia : fimDaEtapa(mes);
+    }
+    function datasPorMes(inicio, cadaMeses, fim) {
+        const datas = [];
+        for (let vez = 0; somarMeses(inicio, vez * cadaMeses) <= fim; vez++) datas.push(somarMeses(inicio, vez * cadaMeses));
+        return datas;
+    }
 
     // ----- Pausa e dia ruim -----
     function pausaDe(projeto) { return projeto.pausas.find(p => !p.fim) || null; }
@@ -825,7 +860,12 @@
         const datas = new Set(tarefa.feitos);
         const projeto = projetoDa(tarefa);
         const fim = tarefa.ate && tarefa.ate < projeto.fim ? tarefa.ate : projeto.fim;
-        for (let dia = tarefa.data; dia <= fim; dia = somarDias(dia, 1)) {
+        if (repeteNoMes(tarefa)) {
+            // Cada vez vale como uma tarefa de um dia só: pausa e dia ruim não tiram da conta.
+            // Se a data mudou depois de já ter feito a daquele mês, não pede de novo.
+            const mesesFeitos = tarefa.feitos.map(mesDe);
+            for (const dia of datasPorMes(tarefa.data, tarefa.cadaMeses, fim)) if (!mesesFeitos.includes(mesDe(dia))) datas.add(dia);
+        } else for (let dia = tarefa.data; dia <= fim; dia = somarDias(dia, 1)) {
             if (!tarefa.dias.includes(diaDaSemana(dia))) continue;
             if (tarefa.postergavel && estavaPausado(projeto, dia)) continue;
             if (projeto.diasRuins.includes(dia) && tarefa.prioridade !== "alta") continue;
@@ -861,11 +901,11 @@
     // ----- REGRA DO PROGRESSO -----
     // Cada mês vale uma fatia igual do projeto: 100% dividido pelos meses dele (12 se for o ano todo).
     // Nos projetos de longo prazo é igual, só que cada fatia é um semestre.
-    // Dentro do mês, uma parte vem das diárias (tudo que repete) e o resto vem das metas.
+    // Dentro do mês, uma parte vem das diárias (o que repete na semana) e o resto vem das metas.
     // Meta com tarefas enche pelas tarefas feitas sobre o total. Meta sem tarefas é marcada direto.
     // Meta de vários meses (tipo a de um semestre) conta em cada mês pelas tarefas que caem nele.
     // Nos meses dela sem tarefa, conta o quanto a meta inteira já andou. Assim, meta pronta enche todos os meses dela.
-    // Tarefa de um dia só, sem meta, vale como uma meta pequena do mês dela.
+    // Tarefa de um dia só, sem meta, vale como uma meta pequena do mês dela. A que repete por mês também, em cada mês que cai.
     // Para mudar essa divisão, troque o número abaixo. 0.5 é metade para cada.
     const PESO_DIARIAS = 0.5;
 
@@ -934,7 +974,7 @@
         // No de longo prazo, cada projeto que faz parte dele vale como uma meta do semestre.
         if (projeto.longo) metas.push(...projetosDentroDe(projeto).map(dentro => progressoNoSemestre(dentro, etapa)));
         for (const tarefa of tarefasDe(projeto)) {
-            if (repete(tarefa)) {
+            if (repeteNaSemana(tarefa)) {
                 for (const dia of datasNaEtapa(tarefa, etapa)) {
                     previstos = previstos + 1;
                     if (estaFeita(tarefa, dia)) feitos = feitos + 1;
@@ -987,10 +1027,10 @@
         return media(partes);
     }
 
-    // Dias que ficaram para trás. Nas que repetem, olha só os últimos 7 dias.
+    // Dias que ficaram para trás. Nas que repetem na semana, olha só os últimos 7 dias.
     function diasAtrasados(tarefa) {
         if (estaParada(tarefa)) return []; // projeto pausado não gera atraso
-        const limite = repete(tarefa) ? somarDias(hoje(), -7) : "";
+        const limite = repeteNaSemana(tarefa) ? somarDias(hoje(), -7) : "";
         return datasDa(tarefa).filter(dia => dia < hoje() && dia >= limite && !estaFeita(tarefa, dia));
     }
 
@@ -1000,9 +1040,9 @@
         return metasDe(projeto).filter(m => tarefasDaMeta(m).length === 0 && !m.feitaEm && m.alvo < hoje());
     }
 
-    // Quantos dias seguidos o projeto cumpriu tudo que repete. Dia sem nada marcado não quebra a sequência.
+    // Quantos dias seguidos o projeto cumpriu tudo que repete na semana. Dia sem nada marcado não quebra a sequência.
     function sequencia(projeto) {
-        const tarefas = tarefasDe(projeto).filter(repete);
+        const tarefas = tarefasDe(projeto).filter(repeteNaSemana);
         if (tarefas.length === 0) return null;
         const agenda = tarefas.map(t => ({ tarefa: t, datas: new Set(datasDa(t)) }));
         const comeco = agenda.map(a => [...a.datas][0] || hoje()).sort()[0];
@@ -1215,10 +1255,10 @@
     }
     function porData(a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }
 
-    // O aviso de prazo de uma tarefa que não repete.
-    function avisoDePrazo(tarefa) {
-        const atrasada = diasAtrasados(tarefa).length > 0;
-        return (atrasada ? "Atrasada, era para " : NOMES_DIAS[diaDaSemana(tarefa.data)] + ", ") + diaMes(tarefa.data);
+    // O aviso de prazo de uma tarefa num dia.
+    function avisoDePrazo(tarefa, dia = tarefa.data) {
+        const atrasada = diasAtrasados(tarefa).includes(dia);
+        return (atrasada ? "Atrasada, era para " : NOMES_DIAS[diaDaSemana(dia)] + ", ") + diaMes(dia);
     }
 
     function mostrarGeral() {
@@ -1417,8 +1457,21 @@
     }
 
     function textoRepeticao(tarefa) {
+        if (repeteNoMes(tarefa)) {
+            const quando = tarefa.cadaMeses === 12 ? "Todo ano, " + tarefa.data.slice(8) + "/" + tarefa.data.slice(5, 7)
+                : (tarefa.cadaMeses === 1 ? "Todo mês" : "De " + tarefa.cadaMeses + " em " + tarefa.cadaMeses + " meses") + ", dia " + Number(tarefa.data.slice(8));
+            const proxima = datasDa(tarefa).find(dia => dia >= hoje() && !estaFeita(tarefa, dia));
+            return quando + (proxima ? " · próxima " + diaMes(proxima) : "") + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " vez feita" : " vezes feitas");
+        }
         const quando = tarefa.dias.length === 7 ? "Todo dia" : tarefa.dias.map(d => NOMES_DIAS[d]).join(", ");
         return quando + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " dia feito" : " dias feitos");
+    }
+
+    function datasPerto(tarefa) {
+        const datas = datasDa(tarefa);
+        const ultima = datas.filter(dia => dia <= hoje()).at(-1);
+        const proxima = datas.find(dia => dia > hoje());
+        return datas.filter(dia => dia === ultima || dia === proxima || diasAtrasados(tarefa).includes(dia));
     }
 
     // O que aparece dentro de uma meta: o objetivo, as tarefas e os botões.
@@ -1430,7 +1483,9 @@
         const tarefas = tarefasDaMeta(meta).slice().sort(porData);
         for (const tarefa of tarefas) {
             // A que repete ganha a caixinha de hoje, quando hoje é dia dela.
-            if (repete(tarefa)) partes.push(linhaTarefa(tarefa, datasDa(tarefa).includes(hoje()) ? hoje() : null, textoRepeticao(tarefa)));
+            // A que repete por mês mostra as que ficaram para trás, a última e a próxima, para a lista não ficar enorme.
+            if (repeteNoMes(tarefa)) partes.push(...datasPerto(tarefa).map(dia => linhaTarefa(tarefa, dia, avisoDePrazo(tarefa, dia), diasAtrasados(tarefa).includes(dia))));
+            else if (repete(tarefa)) partes.push(linhaTarefa(tarefa, datasDa(tarefa).includes(hoje()) ? hoje() : null, textoRepeticao(tarefa)));
             else partes.push(linhaTarefa(tarefa, tarefa.data, avisoDePrazo(tarefa), diasAtrasados(tarefa).length > 0));
         }
         if (tarefas.length === 0) partes.push(linhaMeta(meta, "Sem tarefas. Marque aqui quando concluir."));
@@ -1494,7 +1549,9 @@
     // A lista de metas: ano, semestre, trimestre e mês, um dentro do outro. Cada meta aparece no período dela.
     function listarEtapas(projeto, lugar) {
         const metas = metasDe(projeto).slice().sort((a, b) => a.alvo < b.alvo ? -1 : 1);
-        const soltas = tarefasDe(projeto).filter(t => !repete(t) && !metaDa(t)).sort(porData);
+        // As tarefas sem meta. A que repete por mês aparece em cada mês que cai.
+        const soltas = tarefasDe(projeto).filter(t => !repeteNaSemana(t) && !metaDa(t))
+            .flatMap(t => datasDa(t).map(dia => ({ tarefa: t, data: dia }))).sort(porData);
         const doProjeto = etapasDo(projeto);
         // Junta também as etapas de metas e tarefas que ficaram fora do prazo, para nada sumir.
         const etapas = [...new Set(doProjeto.concat(soltas.map(t => etapaDa(projeto, t.data)), metas.map(m => etapaDa(projeto, m.inicio)), metas.map(m => etapaDa(projeto, m.alvo))))].sort();
@@ -1516,8 +1573,8 @@
                 for (const p of projetosNoSemestre(projeto, periodo)) bloco.append(linhaDoProjetoDentro(p, periodo), ...metasDoProjetoDentro(p, periodo));
             }
             bloco.append(...metas.filter(m => periodoDaMeta(m) === periodo).map(linhaQueAbreDaMeta));
-            for (const tarefa of soltas.filter(t => etapaDa(projeto, t.data) === periodo)) {
-                bloco.append(linhaTarefa(tarefa, tarefa.data, avisoDePrazo(tarefa), diasAtrasados(tarefa).length > 0));
+            for (const { tarefa, data } of soltas.filter(s => etapaDa(projeto, s.data) === periodo)) {
+                bloco.append(linhaTarefa(tarefa, data, avisoDePrazo(tarefa, data), diasAtrasados(tarefa).includes(data)));
             }
             if (periodos.includes(periodo)) {
                 const acoes = criar("div", "acoes");
@@ -1931,6 +1988,12 @@
         return [...lugar.querySelectorAll('[aria-pressed="true"]')].map(b => b.dataset.valor);
     }
 
+    // Pega só o primeiro emoji do que foi digitado. Letra e número não valem.
+    function primeiroEmoji(texto) {
+        const pedacos = [...new Intl.Segmenter("pt", { granularity: "grapheme" }).segment(texto)].map(p => p.segment);
+        return pedacos.find(pedaco => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(pedaco)) || "";
+    }
+
     let projetoEditado = null;
     const formProjeto = pegar("formProjeto");
 
@@ -1957,12 +2020,18 @@
         const dentro = projeto && projetoLongo ? projetosDentroDe(projeto).map(p => p.id) : [];
         montarOpcoes(pegar("opcoesPartesDe"), projetosLongos().map(p => p.id), base.partesDe, nomeComIcone, true);
         montarOpcoes(pegar("opcoesDentro"), projetosComuns().map(p => p.id), dentro, nomeComIcone, true);
-        montarOpcoes(pegar("opcoesIcone"), ICONES, [base.icone], (b, v) => { b.textContent = v; });
+        // Um emoji que veio do teclado aparece na frente dos outros.
+        const icones = ICONES.includes(base.icone) ? ICONES : [base.icone].concat(ICONES);
+        formProjeto.elements.outroIcone.value = "";
+        montarOpcoes(pegar("opcoesIcone"), icones, [base.icone], (b, v) => { b.textContent = v; });
         montarOpcoes(pegar("opcoesCor"), CORES, [base.cor], (b, v) => {
             b.style.background = v;
             b.setAttribute("aria-label", "Cor " + (CORES.indexOf(v) + 1));
         });
         pegar("janelaFormProjeto").showModal();
+        // Mostra o escolhido, se ele estiver mais para baixo na lista.
+        const marcado = pegar("opcoesIcone").querySelector('[aria-pressed="true"]');
+        pegar("opcoesIcone").scrollTop = marcado.offsetTop - pegar("opcoesIcone").offsetTop - 60;
     }
 
     formProjeto.addEventListener("submit", function(evento) {
@@ -1971,13 +2040,15 @@
         if (!nome) return;
         const inicio = formProjeto.elements.inicio.value;
         if (inicio > formProjeto.elements.fim.value) { pegar("erroProjeto").textContent = "O começo está depois do final."; return; }
+        const outro = formProjeto.elements.outroIcone.value.trim();
+        if (outro && !primeiroEmoji(outro)) { pegar("erroProjeto").textContent = "No campo do emoji, coloque um emoji, ou deixe vazio."; return; }
         const projeto = projetoEditado || {
             id: novoId(), longo: projetoLongo, partesDe: [], descricao: "", pausas: [], diasRuins: [], atalhos: [], obstaculos: [], diario: [], recompensas: {}
         };
         projeto.nome = nome;
         projeto.inicio = inicio;
         projeto.fim = formProjeto.elements.fim.value;
-        projeto.icone = escolhidos(pegar("opcoesIcone"))[0];
+        projeto.icone = primeiroEmoji(formProjeto.elements.outroIcone.value) || escolhidos(pegar("opcoesIcone"))[0];
         projeto.cor = escolhidos(pegar("opcoesCor"))[0];
         if (projetoLongo) {
             const marcados = escolhidos(pegar("opcoesDentro"));
@@ -2143,12 +2214,25 @@
     const formTarefa = pegar("formTarefa");
 
     function ajustarFormTarefa() {
-        const vaiRepetir = formTarefa.elements.tipo.value === "dias";
-        pegar("campoDias").hidden = !vaiRepetir;
-        pegar("campoAte").hidden = !vaiRepetir;
-        pegar("rotuloData").textContent = vaiRepetir ? "Começa em" : "Data";
+        const tipo = formTarefa.elements.tipo.value;
+        pegar("campoDias").hidden = tipo !== "dias";
+        pegar("campoAte").hidden = tipo === "data";
+        pegar("rotuloData").textContent = tipo === "data" ? "Data" : tipo === "dias" ? "Começa em" : "Primeira vez (depois repete nesse mesmo dia)";
         pegar("erroTarefa").textContent = "";
+        mostrarProximasDatas();
     }
+    // Na que repete por mês, mostra em que dias ela vai cair.
+    function mostrarProximasDatas() {
+        const campos = formTarefa.elements;
+        const projeto = dados.projetos.find(p => p.id === campos.projeto.value);
+        const porMes = Number(campos.tipo.value) > 0 && campos.data.value;
+        const fim = campos.ate.value && campos.ate.value < projeto.fim ? campos.ate.value : projeto.fim;
+        const datas = porMes ? datasPorMes(campos.data.value, Number(campos.tipo.value), fim) : [];
+        pegar("proximasDatas").hidden = datas.length === 0;
+        pegar("proximasDatas").textContent = "Vai cair em: " + datas.slice(0, 4).map(diaMes).join(", ")
+            + (datas.length > 4 ? " e mais " + (datas.length - 4) : "") + ", até " + (fim === projeto.fim ? "o prazo do projeto" : diaMes(fim)) + ".";
+    }
+    for (const campo of ["data", "ate", "projeto", "meta"]) formTarefa.elements[campo].addEventListener("change", () => setTimeout(mostrarProximasDatas));
     formTarefa.elements.tipo.addEventListener("change", ajustarFormTarefa);
 
     // A lista de metas muda conforme o projeto escolhido.
@@ -2192,7 +2276,10 @@
         const campos = formTarefa.elements;
         pegar("tituloFormTarefa").textContent = tarefa ? "Editar tarefa" : "Nova tarefa";
         pegar("apagarTarefa").hidden = !tarefa;
-        pegar("campoTipo").hidden = Boolean(tarefa); // o tipo não muda depois de criada
+        // Depois de marcada alguma vez, só dá para mudar o intervalo da que repete por mês.
+        const jaMarcada = Boolean(tarefa) && tarefa.feitos.length > 0;
+        pegar("campoTipo").hidden = jaMarcada && !repeteNoMes(tarefa);
+        for (const opcao of campos.tipo.options) opcao.hidden = opcao.disabled = jaMarcada && repeteNoMes(tarefa) && !(Number(opcao.value) > 0);
         campos.projeto.innerHTML = "";
         for (const [titulo, projetos] of [["Projetos", projetosComuns()], ["Metas a longo prazo", projetosLongos()]]) {
             if (projetos.length === 0) continue;
@@ -2212,10 +2299,10 @@
         campos.data.value = tarefa ? tarefa.data : primeiroDia(campos.projeto.value);
         campos.ate.value = tarefa ? tarefa.ate : "";
         campos.postergavel.checked = tarefa ? tarefa.postergavel : true;
-        campos.tipo.value = tarefa && repete(tarefa) ? "dias" : "data";
+        campos.tipo.value = !tarefa || !repete(tarefa) ? "data" : repeteNoMes(tarefa) ? tarefa.cadaMeses : "dias";
         listarMetasNoForm(tarefa ? tarefa.meta : meta ? meta.id : "");
         sugerirPelaMeta();
-        const dias = tarefa && repete(tarefa) ? tarefa.dias : [0, 1, 2, 3, 4, 5, 6];
+        const dias = tarefa && repeteNaSemana(tarefa) ? tarefa.dias : [0, 1, 2, 3, 4, 5, 6];
         montarOpcoes(pegar("opcoesDias"), [1, 2, 3, 4, 5, 6, 0], dias, (b, v) => { b.textContent = NOMES_DIAS[v]; }, true);
         ajustarFormTarefa();
         pegar("janelaFormTarefa").showModal();
@@ -2225,14 +2312,15 @@
         evento.preventDefault();
         const campos = formTarefa.elements;
         const nome = campos.nome.value.trim();
-        const vaiRepetir = campos.tipo.value === "dias";
-        const dias = vaiRepetir ? escolhidos(pegar("opcoesDias")).map(Number) : [];
+        const naSemana = campos.tipo.value === "dias";
+        const cadaMeses = Number(campos.tipo.value) || 0;
+        const dias = naSemana ? escolhidos(pegar("opcoesDias")).map(Number) : [];
         const data = campos.data.value;
-        const ate = vaiRepetir ? campos.ate.value : "";
+        const ate = naSemana || cadaMeses ? campos.ate.value : "";
         const projeto = dados.projetos.find(p => p.id === campos.projeto.value);
         let erro = "";
         if (!nome) erro = "Escreva o nome da tarefa.";
-        else if (vaiRepetir && dias.length === 0) erro = "Escolha pelo menos um dia da semana.";
+        else if (naSemana && dias.length === 0) erro = "Escolha pelo menos um dia da semana.";
         else if (data > projeto.fim) erro = "Essa data fica depois do prazo do projeto (" + diaMes(projeto.fim) + ").";
         else if (ate && ate < data) erro = "O \"Até\" está antes do começo.";
         pegar("erroTarefa").textContent = erro;
@@ -2247,6 +2335,7 @@
         tarefa.ate = ate;
         tarefa.postergavel = campos.postergavel.checked;
         tarefa.dias = dias;
+        tarefa.cadaMeses = cadaMeses;
         if (!tarefaEditada) dados.tarefas.push(tarefa);
         pegar("janelaFormTarefa").close();
         salvar();
