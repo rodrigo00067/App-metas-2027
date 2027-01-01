@@ -147,6 +147,20 @@
     .meta-na-inicial .tarefa, .meta-na-inicial .acoes { margin-left: 16px; }
     .titulo-ano { display: flex; align-items: center; gap: 10px; }
     .titulo-ano button { min-width: 44px; padding: 4px; font-size: 18px; }
+    /* Controle das diárias: um quadradinho por dia */
+    .controle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--linha); }
+    .controle:first-child { border-top: none; }
+    .controle .rotulo { flex: 1 1 200px; min-width: 0; text-align: left; background: none; padding: 4px 0; overflow-wrap: anywhere; }
+    .controle .rotulo .apagado { font-size: 13px; }
+    .dias-controle { display: grid; grid-template-columns: repeat(7, 40px); gap: 4px; }
+    #calendarioDiaria { grid-template-columns: repeat(7, 1fr); margin: 12px 0; text-align: center; }
+    .dia-controle { min-width: 0; min-height: 44px; padding: 2px; border-radius: 8px; border: 2px solid transparent; font-size: 12px; line-height: 1.25; }
+    .dia-controle strong { display: block; font-size: 15px; min-height: 19px; }
+    .dia-controle.feita { background: var(--feito); color: #1e1e2e; }
+    .dia-controle.nao { background: none; border-color: var(--alerta); color: var(--alerta); }
+    .dia-controle.ruim { background: none; border: 2px dashed var(--alerta); color: var(--alerta); }
+    .dia-controle.pausa { background: none; border: 2px dashed var(--esperado); color: var(--apagado); }
+    .dia-controle.fora { background: none; color: var(--apagado); opacity: 0.6; cursor: default; }
     .lista-meses { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
     #janelaMeses .opcoes button, #janelaAno .opcoes button { padding: 4px 12px; }
     .lista-icones { max-height: 196px; overflow-y: auto; }
@@ -298,6 +312,11 @@
 </section>
 
 <section class="some-no-foco">
+    <div class="cabecalho"><h2>Controle das diárias</h2></div>
+    <div id="controleInicial" class="cartao"></div>
+</section>
+
+<section class="some-no-foco">
     <div class="cabecalho">
         <h2>Todas as tarefas <span id="contagemTodas" class="apagado"></span></h2>
         <button id="mesesDasTarefas"></button>
@@ -398,6 +417,10 @@
         <div id="semanaPagina" class="cartao compacta"></div>
     </section>
     <section>
+        <div class="cabecalho"><h2>Controle das diárias</h2></div>
+        <div id="controlePagina" class="cartao"></div>
+    </section>
+    <section>
         <div class="cabecalho"><h2 id="tituloEtapasPagina"></h2></div>
         <div id="mesesPagina" class="cartao"></div>
     </section>
@@ -433,6 +456,20 @@
         <button id="tarefaNoProjeto" class="principal">Adicionar tarefa</button>
         <button data-fechar>Fechar</button>
     </div>
+</dialog>
+
+<!-- Calendário de uma diária: o que foi feito e o que não foi em cada dia do mês -->
+<dialog id="janelaDiaria" aria-labelledby="tituloDiaria">
+    <h2 id="tituloDiaria"></h2>
+    <p id="totalDiaria" class="apagado" style="margin: 8px 0"></p>
+    <p id="totalDoMesDiaria" class="apagado" style="margin-bottom: 12px"></p>
+    <div class="cabecalho">
+        <button id="mesAnteriorDiaria" aria-label="Mês anterior">◀</button>
+        <strong id="mesDaDiaria"></strong>
+        <button id="mesSeguinteDiaria" aria-label="Mês seguinte">▶</button>
+    </div>
+    <div id="calendarioDiaria" class="dias-controle"></div>
+    <p class="apagado">✓ feita · ✕ não feita · D não feita em dia ruim · P pausa. Esqueceu de marcar? Toque no dia.</p>
 </dialog>
 
 <!-- Pop-up para trocar o ano da página inicial -->
@@ -573,6 +610,8 @@
     <div id="feitasResumo"></div>
     <h3 id="tituloAtrasadas"></h3>
     <div id="atrasadasResumo"></div>
+    <h3 id="tituloNaoFeitas"></h3>
+    <div id="naoFeitasResumo"></div>
     <label class="campo">Como foi a semana? <textarea id="relato" rows="5"></textarea></label>
     <div class="botoes">
         <button data-fechar>Fechar</button>
@@ -893,8 +932,8 @@
     }
     function todosEmDiaRuim() { return projetosAtivos().length > 0 && projetosAtivos().every(emDiaRuim); }
 
-    // Todas as datas em que a tarefa acontece. Dias de pausa saem da conta,
-    // e em dia ruim só ficam as de prioridade alta e as super importantes. O que já foi feito sempre conta.
+    // Todas as datas em que a tarefa acontece. Dias de pausa saem da conta. O que já foi feito sempre conta.
+    // Dia ruim continua na conta: o que ficou sem fazer vira "não feita" e deixa a barra atrás do esperado.
     let datasGuardadas = new Map(); // guarda o resultado para não refazer a conta toda hora
     function datasDa(tarefa) {
         if (!repete(tarefa)) return [tarefa.data];
@@ -911,7 +950,6 @@
         } else for (let dia = tarefa.data; dia <= fim; dia = somarDias(dia, 1)) {
             if (!tarefa.dias.includes(diaDaSemana(dia))) continue;
             if (tarefa.postergavel && estavaPausado(projeto, dia)) continue;
-            if (projeto.diasRuins.includes(dia) && !ehPrioritaria(tarefa)) continue;
             datas.add(dia);
         }
         const lista = [...datas].sort();
@@ -1070,11 +1108,37 @@
         return media(partes);
     }
 
-    // Dias que ficaram para trás. Nas que repetem na semana, olha só os últimos 7 dias.
+    // Dias que ficaram para trás. A que repete na semana nunca atrasa: passou o dia, vira "não feita".
     function diasAtrasados(tarefa) {
+        if (repeteNaSemana(tarefa)) return [];
         if (estaParada(tarefa)) return []; // projeto pausado não gera atraso
-        const limite = repeteNaSemana(tarefa) ? somarDias(hoje(), -7) : "";
-        return datasDa(tarefa).filter(dia => dia < hoje() && dia >= limite && !estaFeita(tarefa, dia));
+        return datasDa(tarefa).filter(dia => dia < hoje() && !estaFeita(tarefa, dia));
+    }
+
+    // ----- Controle das diárias (o que repete na semana) -----
+    // Como ficou um dia: "feita", "nao", "ruim" (dia ruim), "pausa", "aberta" (hoje ou depois) ou "fora" (não é dia dela).
+    function situacaoDoDia(tarefa, dia) {
+        if (estaFeita(tarefa, dia)) return "feita";
+        const projeto = projetoDa(tarefa);
+        const fim = tarefa.ate && tarefa.ate < projeto.fim ? tarefa.ate : projeto.fim;
+        if (dia < tarefa.data || dia > fim || !tarefa.dias.includes(diaDaSemana(dia))) return "fora";
+        if (tarefa.postergavel && estavaPausado(projeto, dia)) return "pausa";
+        if (projeto.diasRuins.includes(dia) && !ehPrioritaria(tarefa)) return "ruim";
+        return dia < hoje() ? "nao" : "aberta";
+    }
+    // Os dias que passaram sem fazer. Os de dia ruim entram aqui, contam na barra como os outros e só não quebram a sequência.
+    function diasNaoFeitos(tarefa, de = tarefa.data, ate = somarDias(hoje(), -1)) {
+        const dias = { todos: [], ruins: [] };
+        for (let dia = de; dia <= ate && dia < hoje(); dia = somarDias(dia, 1)) {
+            const situacao = situacaoDoDia(tarefa, dia);
+            if (situacao === "nao" || situacao === "ruim") dias.todos.push(dia);
+            if (situacao === "ruim") dias.ruins.push(dia);
+        }
+        return dias;
+    }
+    function textoFeitasENao(feitas, nao) {
+        return feitas + (feitas === 1 ? " feita · " : " feitas · ") + nao.todos.length + (nao.todos.length === 1 ? " não feita" : " não feitas")
+            + (nao.ruins.length ? " (" + nao.ruins.length + " em dia ruim)" : "");
     }
 
     // Metas sem tarefas que passaram da data alvo. As que têm tarefas já avisam pelas tarefas.
@@ -1091,7 +1155,7 @@
         const comeco = agenda.map(a => [...a.datas][0] || hoje()).sort()[0];
         let total = 0;
         for (let dia = hoje(); dia >= comeco; dia = somarDias(dia, -1)) {
-            const doDia = agenda.filter(a => a.datas.has(dia));
+            const doDia = agenda.filter(a => a.datas.has(dia) && situacaoDoDia(a.tarefa, dia) !== "ruim"); // dia ruim não quebra
             if (doDia.length === 0) continue;
             if (doDia.every(a => estaFeita(a.tarefa, dia))) total = total + 1;
             else if (dia !== hoje()) break;
@@ -1209,7 +1273,7 @@
         return linha;
     }
 
-    // Tarefa que repete e ficou para trás: um botão por dia, para marcar o que foi feito e esquecido.
+    // Tarefa que repete por mês e ficou para trás: um botão por dia, para marcar o que foi feito e esquecido.
     function linhaDiasPerdidos(tarefa, dias) {
         const linha = linhaTarefa(tarefa, null, "Faltou marcar:", true);
         const botoes = criar("div", "dias");
@@ -1483,7 +1547,7 @@
             const botao = criar("button", "semana");
             const contas = tarefasDaSemana(segunda);
             botao.append(criar("strong", "", nomeDaSemana(segunda)));
-            botao.append(criar("div", "apagado", contas.feitas.length + " feitas · " + contas.atrasadas.length + " atrasadas"));
+            botao.append(criar("div", "apagado", contas.feitas.length + " feitas · " + contas.atrasadas.length + " atrasadas" + (contas.naoFeitas.length ? " · " + contas.naoFeitas.reduce((total, item) => total + item.dias.length, 0) + " diárias não feitas" : "")));
             botao.addEventListener("click", () => abrirResumo(segunda));
             lista.append(botao);
         }
@@ -1499,6 +1563,9 @@
         mostrarAcompanhamento();
         mostrarTodasAsTarefas();
         mostrarResumos();
+        // Na inicial, só as que tiveram algum dia na última semana. Na página do projeto aparecem todas.
+        mostrarControle("controleInicial", tarefasAtivas().filter(t => repeteNaSemana(t) && [0, 1, 2, 3, 4, 5, 6].some(n => situacaoDoDia(t, somarDias(hoje(), -n)) !== "fora")));
+        if (pegar("janelaDiaria").open) mostrarDiaria();
         if (pegar("janelaProjeto").open) mostrarJanelaProjeto();
         mostrarPagina();
         if (pegar("janelaFormMeta").open) mostrarTarefasDaMeta();
@@ -1563,7 +1630,72 @@
             const proxima = datasDa(tarefa).find(dia => dia >= hoje() && !estaFeita(tarefa, dia));
             return quando + (proxima ? " · próxima " + diaMes(proxima) : "") + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " vez feita" : " vezes feitas");
         }
-        return textoDosDias(tarefa) + " · " + tarefa.feitos.length + (tarefa.feitos.length === 1 ? " dia feito" : " dias feitos");
+        return textoDosDias(tarefa) + " · " + textoFeitasENao(tarefa.feitos.length, diasNaoFeitos(tarefa));
+    }
+
+    const SINAIS = { feita: "✓", nao: "✕", ruim: "D", pausa: "P", aberta: "", fora: "·" };
+    const SITUACOES = { feita: "feita", nao: "não feita", ruim: "não feita, dia ruim", pausa: "projeto pausado", aberta: "ainda não feita", fora: "não é dia dela" };
+
+    // O quadradinho de um dia. Tocar nele marca ou desmarca.
+    function quadradinhoDoDia(tarefa, dia, nome) {
+        const situacao = situacaoDoDia(tarefa, dia);
+        const botao = criar("button", "dia-controle " + situacao, nome);
+        botao.append(criar("strong", "", SINAIS[situacao]));
+        botao.setAttribute("aria-label", tarefa.nome + ", " + diaMes(dia) + ": " + SITUACOES[situacao]);
+        botao.disabled = situacao === "fora" || dia > hoje();
+        botao.addEventListener("click", () => marcar(tarefa, dia));
+        return botao;
+    }
+
+    // Uma linha por diária, com os últimos 7 dias. Tocar no nome abre o calendário dela.
+    function linhaControle(tarefa) {
+        const linha = criar("div", "controle");
+        const projeto = projetoDa(tarefa);
+        const rotulo = criar("button", "rotulo", (projetoDaPagina() ? "" : projeto.icone + " ") + tarefa.nome + " ▸");
+        rotulo.append(criar("div", "apagado", textoFeitasENao(tarefa.feitos.length, diasNaoFeitos(tarefa))));
+        rotulo.addEventListener("click", () => abrirDiaria(tarefa));
+        const dias = criar("div", "dias-controle");
+        for (let falta = 6; falta >= 0; falta--) {
+            const dia = somarDias(hoje(), -falta);
+            dias.append(quadradinhoDoDia(tarefa, dia, falta === 0 ? "Hoje" : NOMES_DIAS[diaDaSemana(dia)]));
+        }
+        linha.append(rotulo, dias);
+        return linha;
+    }
+    function mostrarControle(id, tarefas) {
+        preencher(id, tarefas.filter(repeteNaSemana).map(linhaControle), "As tarefas que repetem todo dia, ou em dias da semana, aparecem aqui.");
+    }
+
+    let diariaAberta = null;
+    let mesDaDiariaAberta = "";
+    function abrirDiaria(tarefa) {
+        diariaAberta = tarefa.id;
+        mesDaDiariaAberta = hoje().slice(0, 7);
+        mostrarDiaria();
+        pegar("janelaDiaria").showModal();
+    }
+    function mostrarDiaria() {
+        const tarefa = tarefasAtivas().find(t => t.id === diariaAberta && repeteNaSemana(t));
+        if (!tarefa) return pegar("janelaDiaria").close(); // foi apagada em outro aparelho
+        const mes = mesDaDiariaAberta;
+        const primeiro = mes + "-01";
+        const ultimo = somarDias(somarDias(primeiro, 31).slice(0, 7) + "-01", -1);
+        const comeco = [tarefa.data, hoje(), ...tarefa.feitos].sort()[0].slice(0, 7);
+        pegar("tituloDiaria").textContent = projetoDa(tarefa).icone + " " + tarefa.nome;
+        pegar("totalDiaria").textContent = "No total: " + textoFeitasENao(tarefa.feitos.length, diasNaoFeitos(tarefa));
+        pegar("mesDaDiaria").textContent = MESES[Number(mes.slice(5)) - 1] + " de " + mes.slice(0, 4);
+        pegar("totalDoMesDiaria").textContent = "No mês: " + textoFeitasENao(tarefa.feitos.filter(dia => dia.startsWith(mes)).length, diasNaoFeitos(tarefa, primeiro, ultimo));
+        pegar("mesAnteriorDiaria").disabled = mes <= comeco;
+        pegar("mesSeguinteDiaria").disabled = mes >= hoje().slice(0, 7);
+        const calendario = pegar("calendarioDiaria");
+        calendario.innerHTML = "";
+        for (const dia of [1, 2, 3, 4, 5, 6, 0]) calendario.append(criar("span", "apagado", NOMES_DIAS[dia]));
+        for (let dia = segundaDa(primeiro); dia < primeiro; dia = somarDias(dia, 1)) calendario.append(criar("span"));
+        for (let dia = primeiro; dia <= ultimo; dia = somarDias(dia, 1)) calendario.append(quadradinhoDoDia(tarefa, dia, String(Number(dia.slice(8)))));
+    }
+    function trocarMesDaDiaria(dias) {
+        mesDaDiariaAberta = somarDias(mesDaDiariaAberta + "-01", dias).slice(0, 7);
+        mostrarDiaria();
     }
 
     function datasPerto(tarefa) {
@@ -1850,6 +1982,7 @@
         mostrarHojeDoProjeto(projeto);
         mostrarMetasDoMes(projeto);
         mostrarSemanaDoProjeto(projeto);
+        mostrarControle("controlePagina", tarefasDe(projeto));
         pegar("tituloEtapasPagina").textContent = "Metas por período";
         listarEtapas(projeto, pegar("mesesPagina"));
         mostrarObstaculos(projeto);
@@ -1910,7 +2043,7 @@
             const doDia = tarefasDe(projeto).filter(t => datasDa(t).includes(dia));
             if (doDia.length === 0) continue;
             linhas.push(criar("p", "titulo-dia", NOMES_DIAS[diaDaSemana(dia)] + ", " + diaMes(dia) + (dia === hoje() ? " (hoje)" : "")));
-            for (const tarefa of doDia) linhas.push(linhaTarefa(tarefa, dia));
+            for (const tarefa of doDia) linhas.push(linhaTarefa(tarefa, dia, repeteNaSemana(tarefa) ? { nao: "Não feita", ruim: dia < hoje() ? "Não feita, dia ruim" : "Dia ruim" }[situacaoDoDia(tarefa, dia)] : ""));
         }
         preencher("semanaPagina", linhas, "Nenhuma tarefa nesta semana.");
     }
@@ -2580,10 +2713,16 @@
         const domingo = somarDias(segunda, 6);
         const feitas = [];
         const atrasadas = [];
+        const naoFeitas = []; // as que repetem na semana
         for (const tarefa of dados.tarefas) {
             const dias = tarefa.feitos.filter(dia => dia >= segunda && dia <= domingo).sort();
             if (dias.length > 0) feitas.push({ tarefa: tarefa, dias: dias });
             if (tarefa.apagado) continue;
+            if (repeteNaSemana(tarefa)) {
+                const nao = diasNaoFeitos(tarefa, segunda, domingo).todos;
+                if (nao.length > 0) naoFeitas.push({ tarefa: tarefa, dias: nao });
+                continue;
+            }
             let faltou;
             if (repete(tarefa)) {
                 faltou = datasDa(tarefa).filter(dia => dia >= segunda && dia <= domingo && dia < hoje() && !estaFeita(tarefa, dia));
@@ -2603,7 +2742,7 @@
                 atrasadas.push({ tarefa: meta, dias: [meta.alvo] });
             }
         }
-        return { feitas: feitas, atrasadas: atrasadas };
+        return { feitas: feitas, atrasadas: atrasadas, naoFeitas: naoFeitas };
     }
 
     function abrirResumo(segunda) {
@@ -2612,7 +2751,8 @@
         pegar("tituloResumo").textContent = nomeDaSemana(segunda);
         pegar("tituloFeitas").textContent = "Feitas: " + contas.feitas.length;
         pegar("tituloAtrasadas").textContent = "Atrasadas: " + contas.atrasadas.length;
-        for (const [id, itens] of [["feitasResumo", contas.feitas], ["atrasadasResumo", contas.atrasadas]]) {
+        pegar("tituloNaoFeitas").textContent = "Diárias não feitas: " + contas.naoFeitas.reduce((total, item) => total + item.dias.length, 0);
+        for (const [id, itens] of [["feitasResumo", contas.feitas], ["atrasadasResumo", contas.atrasadas], ["naoFeitasResumo", contas.naoFeitas]]) {
             const lugar = pegar(id);
             lugar.innerHTML = "";
             for (const item of itens) {
@@ -2670,6 +2810,8 @@
     });
     pegar("mesesDasMetas").addEventListener("click", () => abrirMeses("metas"));
     pegar("mesesDasTarefas").addEventListener("click", () => abrirMeses("tarefas"));
+    pegar("mesAnteriorDiaria").addEventListener("click", () => trocarMesDaDiaria(-1));
+    pegar("mesSeguinteDiaria").addEventListener("click", () => trocarMesDaDiaria(31));
     pegar("botaoAno").addEventListener("click", abrirAnos);
     pegar("soMesAtual").addEventListener("click", () => escolherMeses("atual"));
     pegar("nenhumMes").addEventListener("click", () => escolherMeses([]));
