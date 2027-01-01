@@ -145,8 +145,10 @@
     .opcoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
     .meta-na-inicial:first-child { border-top: none; }
     .meta-na-inicial .tarefa, .meta-na-inicial .acoes { margin-left: 16px; }
+    .titulo-ano { display: flex; align-items: center; gap: 10px; }
+    .titulo-ano button { min-width: 44px; padding: 4px; font-size: 18px; }
     .lista-meses { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
-    #janelaMeses .opcoes button { padding: 4px 12px; }
+    #janelaMeses .opcoes button, #janelaAno .opcoes button { padding: 4px 12px; }
     .lista-icones { max-height: 196px; overflow-y: auto; }
     .lista-icones button { font-size: 20px; }
     .opcoes button { min-width: 44px; padding: 4px; border: 3px solid transparent; }
@@ -247,7 +249,7 @@
 <main id="paginaInicial">
 <header>
     <div class="cabecalho">
-        <h1>2027</h1>
+        <h1 class="titulo-ano"><span id="anoNoTopo"></span> <button id="botaoAno" aria-label="Trocar o ano">▾</button></h1>
         <div class="acoes" style="margin-top: 0">
             <button id="diaRuimGeral" aria-pressed="false">Dia ruim</button>
             <button id="botaoFoco" aria-pressed="false">Foco</button>
@@ -433,6 +435,13 @@
     </div>
 </dialog>
 
+<!-- Pop-up para trocar o ano da página inicial -->
+<dialog id="janelaAno" aria-labelledby="tituloAno">
+    <h2 id="tituloAno">Que ano você quer ver?</h2>
+    <p class="apagado" style="margin: 8px 0">Muda a barra, os projetos, as metas e as tarefas dos meses. O "Hoje" e os próximos dias continuam os de agora.</p>
+    <div id="opcoesAno" class="opcoes lista-meses"></div>
+</dialog>
+
 <!-- Pop-up para escolher os meses que aparecem na página inicial -->
 <dialog id="janelaMeses" aria-labelledby="tituloMeses">
     <h2 id="tituloMeses"></h2>
@@ -442,7 +451,6 @@
         <button id="anoTodo">O ano todo</button>
         <button id="nenhumMes">Nenhum</button>
     </div>
-    <label class="campo" id="campoAnoMeses">Ano <select id="anoMeses"></select></label>
     <div id="opcoesMeses" class="opcoes lista-meses"></div>
     <div class="botoes"><button class="principal" data-fechar>Pronto</button></div>
 </dialog>
@@ -1124,8 +1132,11 @@
 
     // As duas barras do topo: a do tempo todo e, embaixo, a da etapa atual.
     function desenharDuasBarras(lugar, nomeDoTodo, doTodo, etapa, daEtapa) {
+        desenharBarras(lugar, [[nomeDoTodo, doTodo], [nomeDaEtapa(etapa), daEtapa]]);
+    }
+    function desenharBarras(lugar, barras) {
         lugar.innerHTML = "";
-        for (const [nome, progresso] of [[nomeDoTodo, doTodo], [nomeDaEtapa(etapa), daEtapa]]) {
+        for (const [nome, progresso] of barras) {
             const titulo = criar("div", "titulo-barra");
             titulo.append(criar("strong", "", nome), criar("span", progresso ? "" : "apagado", progresso
                 ? porcento(progresso.real) + " (esperado até hoje: " + porcento(progresso.deveria) + ")" : "Sem tarefas ainda"));
@@ -1299,13 +1310,43 @@
         return (atrasada ? "Atrasada, era para " : NOMES_DIAS[diaDaSemana(dia)] + ", ") + diaMes(dia);
     }
 
+    // ----- O ano que a página inicial mostra -----
+    // Começa sempre no ano atual. A troca vale até fechar o app.
+    let anoEscolhido = "";
+    function anoAtual() { return mesAtual().slice(0, 4); } // antes de 2027, já é 2027
+    function anoDaTela() { return anoEscolhido || anoAtual(); }
+    function abrirAnos() {
+        const lugar = pegar("opcoesAno");
+        lugar.innerHTML = "";
+        const ultimo = Math.max(Number(anoAtual()) + 8, ...projetosAtivos().map(p => Number(p.fim.slice(0, 4))));
+        for (let ano = 2027; ano <= Math.min(ultimo, 2050); ano++) {
+            const botao = criar("button", "", String(ano));
+            botao.setAttribute("aria-pressed", String(ano) === anoDaTela());
+            botao.addEventListener("click", function() {
+                anoEscolhido = String(ano) === anoAtual() ? "" : String(ano);
+                pegar("janelaAno").close();
+                mostrar();
+            });
+            lugar.append(botao);
+        }
+        pegar("janelaAno").showModal();
+    }
+    // Os projetos que passam pelo ano da tela. No ano atual entram também os que ainda vão começar.
+    function doAnoDaTela(projetos) {
+        const ano = anoDaTela();
+        return projetos.filter(p => p.fim.slice(0, 4) >= ano && (ano === anoAtual() || p.inicio.slice(0, 4) <= ano));
+    }
+
     function mostrarGeral() {
-        const mesAtual = etapaDa({ longo: false }, hoje());
-        const projetos = projetosComuns(); // as metas a longo prazo têm a barra delas e não entram na de 2027
-        // De um projeto que passa de 2027, aqui conta só a parte de 2027.
-        const em2027 = projeto => progressoNasEtapas(projeto, etapasDo(projeto).filter(mes => mes.startsWith("2027")));
-        desenharDuasBarras(pegar("barraGeral"), "2027 inteiro", media(projetos.map(em2027)),
-            mesAtual, media(projetos.filter(p => etapaAtual(p) === mesAtual).map(progressoAtual)));
+        const ano = anoDaTela();
+        pegar("anoNoTopo").textContent = ano;
+        const projetos = projetosComuns(); // as metas a longo prazo têm a barra delas e não entram na do ano
+        // De um projeto de vários anos, aqui conta só a parte do ano da tela.
+        const noAno = projeto => progressoNasEtapas(projeto, etapasDo(projeto).filter(mes => mes.startsWith(ano)));
+        const barras = [[ano + " inteiro", media(projetos.map(noAno))]];
+        // A barra do mês só faz sentido no ano atual.
+        if (ano === anoAtual()) barras.push([nomeDaEtapa(mesAtual()), media(projetos.filter(p => etapaAtual(p) === mesAtual()).map(progressoAtual))]);
+        desenharBarras(pegar("barraGeral"), barras);
     }
 
     // O que é para hoje, mais o que foi adiantado e feito hoje.
@@ -1337,8 +1378,8 @@
     function textoSequencia(seguidos) { return "🔥 " + seguidos + (seguidos === 1 ? " dia seguido" : " dias seguidos"); }
 
     function mostrarProjetos() {
-        listarProjetos("listaProjetos", projetosComuns(), "Crie seu primeiro projeto.");
-        listarProjetos("listaLongos", projetosLongos(), "Aqui entram as metas que levam mais tempo, tipo a faculdade. Dentro de cada uma, você coloca os projetos dela.");
+        listarProjetos("listaProjetos", doAnoDaTela(projetosComuns()), projetosComuns().length ? "Nenhum projeto em " + anoDaTela() + " ainda." : "Crie seu primeiro projeto.");
+        listarProjetos("listaLongos", doAnoDaTela(projetosLongos()), projetosLongos().length ? "Nenhuma meta a longo prazo em " + anoDaTela() + "." : "Aqui entram as metas que levam mais tempo, tipo a faculdade. Dentro de cada uma, você coloca os projetos dela.");
     }
 
     function listarProjetos(id, projetos, textoVazio) {
@@ -1616,11 +1657,16 @@
     }
 
     // ----- Escolha dos meses -----
-    // O que está marcado em cada lista: "atual" (acompanha o mês que estamos) ou uma lista tipo ["2027-01", "2027-03"].
+    // O que está marcado em cada lista: "atual" (acompanha o mês que estamos) ou uma lista tipo ["01", "03"].
+    // O ano é o que está no topo da página.
     // É guardado só neste aparelho, porque é um jeito de olhar a tela, não um dado das metas.
     const mesesEscolhidos = { metas: "atual", tarefas: "atual", ...ler("metas2027-meses") };
+    for (const lista of ["metas", "tarefas"]) { // antes o ano ficava junto, tipo "2027-01"
+        if (mesesEscolhidos[lista] !== "atual") mesesEscolhidos[lista] = [...new Set(mesesEscolhidos[lista].map(mes => mes.slice(-2)))].sort();
+    }
     function mesAtual() { return etapaDa({}, hoje()); } // antes de 2027, já mostra janeiro
-    function mesesDe(lista) { return mesesEscolhidos[lista] === "atual" ? [mesAtual()] : mesesEscolhidos[lista]; }
+    function mesesDe(lista) { return numerosDosMeses(lista).map(numero => anoDaTela() + "-" + numero); }
+    function numerosDosMeses(lista) { return mesesEscolhidos[lista] === "atual" ? [mesAtual().slice(5)] : mesesEscolhidos[lista]; }
     function textoDosMeses(lista) {
         const meses = mesesDe(lista);
         if (meses.length === 0) return "Escolher meses";
@@ -1630,23 +1676,16 @@
     let listaDosMeses = "metas"; // de qual lista é o pop-up aberto
     function abrirMeses(lista) {
         listaDosMeses = lista;
-        pegar("tituloMeses").textContent = lista === "metas" ? "Meses das metas" : "Meses das tarefas";
-        const ultimoAno = Math.max(2027, ...projetosAtivos().map(p => Number(p.fim.slice(0, 4))));
-        const anos = pegar("anoMeses");
-        anos.innerHTML = "";
-        for (let ano = 2027; ano <= ultimoAno; ano++) anos.append(criar("option", "", String(ano)));
-        const ano = (mesesDe(lista)[0] || mesAtual()).slice(0, 4);
-        anos.value = Number(ano) <= ultimoAno ? ano : "2027";
-        pegar("campoAnoMeses").hidden = ultimoAno === 2027;
+        pegar("tituloMeses").textContent = lista === "metas" ? "Meses das metas de " + anoDaTela() : "Meses das tarefas de " + anoDaTela();
         mostrarOpcoesDeMeses();
         pegar("janelaMeses").showModal();
     }
-    function mesesDoAno() { return MESES.map((nome, numero) => pegar("anoMeses").value + "-" + String(numero + 1).padStart(2, "0")); }
+    const NUMEROS_DOS_MESES = MESES.map((nome, numero) => String(numero + 1).padStart(2, "0"));
     function mostrarOpcoesDeMeses() {
-        const marcados = mesesDe(listaDosMeses);
+        const marcados = numerosDosMeses(listaDosMeses);
         const lugar = pegar("opcoesMeses");
         lugar.innerHTML = "";
-        mesesDoAno().forEach(function(mes, numero) {
+        NUMEROS_DOS_MESES.forEach(function(mes, numero) {
             const botao = criar("button", "", MESES[numero]);
             botao.setAttribute("aria-pressed", marcados.includes(mes));
             botao.addEventListener("click", function() {
@@ -2177,7 +2216,9 @@
     function abrirFormProjeto(projeto, longo, dentroDe) {
         projetoEditado = projeto;
         projetoLongo = projeto ? projeto.longo : Boolean(longo);
-        const novo = { nome: "", inicio: COMECO, fim: projetoLongo ? "2030-12-31" : "2027-12-31", partesDe: dentroDe ? [dentroDe.id] : [], icone: "🎯", cor: CORES[projetosAtivos().length % CORES.length] };
+        // Projeto novo já vem com o ano que está na tela.
+        const ano = anoDaTela();
+        const novo = { nome: "", inicio: projetoLongo ? COMECO : ano + "-01-01", fim: (projetoLongo ? Math.min(Math.max(2030, Number(ano) + 3), 2050) : ano) + "-12-31", partesDe: dentroDe ? [dentroDe.id] : [], icone: "🎯", cor: CORES[projetosAtivos().length % CORES.length] };
         const base = projeto || novo;
         pegar("tituloFormProjeto").textContent = (projeto ? "Editar " : projetoLongo ? "Nova " : "Novo ") + (projetoLongo ? "meta a longo prazo" : "projeto");
         pegar("rotuloPrazo").textContent = projetoLongo ? "Prazo final (dividido de 6 em 6 meses até aqui)" : "Termina em";
@@ -2629,10 +2670,10 @@
     });
     pegar("mesesDasMetas").addEventListener("click", () => abrirMeses("metas"));
     pegar("mesesDasTarefas").addEventListener("click", () => abrirMeses("tarefas"));
-    pegar("anoMeses").addEventListener("change", mostrarOpcoesDeMeses);
-    pegar("soMesAtual").addEventListener("click", function() { pegar("anoMeses").value = mesAtual().slice(0, 4); escolherMeses("atual"); });
+    pegar("botaoAno").addEventListener("click", abrirAnos);
+    pegar("soMesAtual").addEventListener("click", () => escolherMeses("atual"));
     pegar("nenhumMes").addEventListener("click", () => escolherMeses([]));
-    pegar("anoTodo").addEventListener("click", () => escolherMeses(mesesDoAno()));
+    pegar("anoTodo").addEventListener("click", () => escolherMeses(NUMEROS_DOS_MESES));
     pegar("botaoTarefa").addEventListener("click", () => abrirFormTarefa(null));
     pegar("botaoProjeto").addEventListener("click", () => abrirFormProjeto(null, false));
     pegar("botaoLongo").addEventListener("click", () => abrirFormProjeto(null, true));
